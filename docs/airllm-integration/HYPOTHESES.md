@@ -10,16 +10,17 @@ Rótulos: **SUSTENTADA** (medido/simulado, no escopo indicado), **REFUTADA** (me
 | **H0** | ≥80% de prefetch hit, zero-shot, no Qwen3-30B-A3B (8 GB VRAM / 16 GB RAM), superando o cache reativo e o FATE | **ABERTA** (alvo não medido) |
 | H1 | O router lens prevê bem os experts sem treino (~83% na literatura) | **SUSTENTADA** (OLMoE) |
 | H2 | A precisão do lens cai gradualmente com a distância de lookahead | **SUSTENTADA** (OLMoE) |
-| H3 | Adapter online (~1K tokens) leva o lens de ~83% para ~90%+ | **ABERTA** (não testada) |
+| H3 | Adapter online (~1K tokens) leva o lens de ~83% para ~90%+ | **PARCIAL** (medido: +3 a +12 pontos de cobertura; não chega a 90% em d=2 com 8 candidatos) |
 | H4 | Prefetch por lens reduz os stalls (misses de demanda) vs LRU com o mesmo cache | **SUSTENTADA em contagem** |
 | H5 | Prefetchar ~n_expert_used experts é o ponto eficiente; mais compra pouco | **SUSTENTADA em contagem** |
 | H6 | Dimensionar o prefetch pela confiança do lens corta transferências sem perder hit | **PARCIAL** (`theta` sim, modesto; `tau` refutada) |
 | H7 | Informação temporal (token anterior) soma ao lens | **REFUTADA** (OLMoE) |
 | H8 | O working set de uma janela é muito mais previsível que a rota por passo | **INCONCLUSIVA** (64 experts) |
 | H9 | O prefetch é viável em banda na 3050 (bytes extras escondidos pelo compute) | **ABERTA** (decisiva) |
-| H10 | O cold start (camadas 0–1, primeiro token) é coberto pelo lens + confiança | **PARCIAL/NEGATIVA** (lens fraco em 0→1) |
+| H10 | O cold start (camadas 0–1, primeiro token) é coberto pelo lens + confiança | **PARCIAL/NEGATIVA** (lens fraco em 0→1; o embedding sozinho é fraco na camada 0; o histórico por token é forte, mas não é zero-shot) |
 | H11 | O roteamento teacher-forced equivale ao de um decode real | **ARGUMENTADA** |
 | H12 | Os resultados do OLMoE (64 experts) valem para o Qwen3-30B-A3B (128 experts) | **ABERTA** |
+| H13 | Uma tabela token→experts derivada só dos pesos do modelo (sem dados) prediz o roteamento das camadas 0–1 | **ABERTA** (ideia nascida do resultado de H10; não testada) |
 
 ---
 
@@ -41,7 +42,24 @@ Rótulos: **SUSTENTADA** (medido/simulado, no escopo indicado), **REFUTADA** (me
 Cobertura C@8 por distância (EN / PT): d=1 0,871 / 0,877; d=2 0,794 / 0,783; d=3 0,734 / 0,705; d=4 0,690 / 0,649. Queda de ~8, ~6 e ~5 pontos por camada adicional no EN (7,7 / 6,0 / 4,4) e ~9, ~8, ~6 no PT (9,4 / 7,8 / 5,6), **desacelerando**; sem colapso até d=4 (ainda ~5× o acaso). Camadas de origem iniciais (ℓ=0–4) são as piores em qualquer d (`METRICS.md` §4).
 
 ## H3: adapter online
-Do SpecPrefetch [fonte 41, "online parameter-efficient adapter"] e do PLANO §3 (marcada lá como HIPÓTESE). **Não implementada nem testada.** Seria o caminho para subir a cobertura em d ≥ 2 (onde a queda dói). **Muda o status:** treinar um adapter por camada nos primeiros ~1K tokens e medir a cobertura nos seguintes.
+Do SpecPrefetch [fonte 41, "online parameter-efficient adapter"] e do PLANO §3 (marcada lá como HIPÓTESE). **Testada (`scripts/moe_lens_adapter.py`, `METRICS.md` §8).** Adapter por par (ℓ, d): correção `S0 + X·Δ` por regressão ridge (forma dual; força escolhida por hold-out *dentro* da janela de treino, nunca no teste), ajustada nos `T` primeiros tokens pontuados e avaliada nos tokens ≥ 1100 (mesmos para todo método). Comparada com o lens cru e com um baseline barato de **viés por expert** (prior de popularidade do fluxo).
+
+Cobertura @8, janela T=1000, EN / PT (cru → viés → ridge):
+
+| d | cru | viés | ridge | ridge−cru |
+|---|---|---|---|---|
+| 1 | 0,874 / 0,874 | 0,893 / 0,899 | **0,912 / 0,925** | +0,038 / +0,052 |
+| 2 | 0,797 / 0,780 | 0,817 / 0,821 | **0,842 / 0,858** | +0,044 / +0,078 |
+| 3 | 0,739 / 0,702 | 0,763 / 0,765 | **0,801 / 0,819** | +0,062 / +0,117 |
+
+Com 12 candidatos (T=1000): d=1 0,979 / 0,988; d=2 0,944 / 0,959; d=3 0,916 / 0,930 (cru: 0,957 / 0,909 / 0,861 no EN; 0,960 / 0,901 / 0,831 no PT).
+- **Ajuda sempre, e mais onde o lens é fraco:** o ganho cresce com a distância e se concentra nas camadas de origem iniciais (d=2, T=1000, ℓ=0: +0,104 EN / +0,207 PT; camadas de origem 5–13: +0,01 a +0,05 no EN e +0,04 a +0,09 no PT).
+- **Poucos tokens bastam:** T=256 já dá a maior parte (d=2 EN: +0,039 com 256 vs +0,044 com 1000); no PT cresce mais com T.
+- **Cerca de metade do ganho é só popularidade** (o viés, que um cache por recência/frequência já conhece): d=2 EN viés +0,020 vs ridge +0,044. A parte que depende do hidden state é a diferença ridge−viés.
+- **Contra a alegação do plano ("~83% → ~90%+"):** o d=2 é o análogo do lens da literatura (H1); aí o cru é 0,78–0,80 e o ridge chega a 0,84–0,86 com 8 candidatos (0,94–0,96 com 12): sobe bastante, **mas não a 90% com 8 candidatos**. Em d=1 passa de 0,91, mas o cru já era 0,87.
+- **Isto não é zero-history:** usa o histórico de ativação *deste* fluxo (D9). É o que o SpecPrefetch [fonte 41] propõe.
+- **Custo (ARGUMENTADO, aritmética, não medido):** o ajuste é uma vez por par; ~T²·2048 multiplicações-soma por par só para a matriz de Gram (T=256: ~0,13 G; T=1000: ~2 G; a resolução do sistema soma ~T³/3), 42 pares nos três d; o Δ armazenado é 2048×64 floats = 0,5 MiB por par (~21 MiB no total) e aplicá-lo custa um matvec do tamanho do próprio lens.
+**Limites:** um modelo, dois textos, um fluxo contínuo (deriva de distribuição ao longo de um fluxo mais longo não testada), janela de teste logo após a de treino, adapter linear. **Muda o status para SUSTENTADA:** repetir no Qwen3-30B-A3B e em fluxos longos/de outros domínios.
 
 ## H4: o prefetch reduz stalls
 SIMULADO, C=16 (25%), prefetch de 8, valores EN / PT:
@@ -75,13 +93,34 @@ Literatura: o conjunto de experts de uma janela de 64 tokens é 0,89–0,96 prev
 O prefetch **troca stalls por transferências**: no exemplo C=16, d=2, m=8 (EN, 14 camadas com prefetch) ~197 MiB/token contra ~130 MiB do LRU (1 expert = 3,89 MiB no OLMoE), mas só ~10,6 experts no caminho crítico contra ~33. Se o link (PCIe) for o gargalo, os bytes extras pioram em vez de ajudar. ARGUMENTADO: o tempo por token tende a ~`max(compute, transferência) + stalls`. **Estimativa grosseira do plano para o Qwen3-30B-A3B:** transferir ~31 MB/camada ≈ 2–3 ms contra ~1 ms de compute por camada, o que sugere precisar de d>1. **Não medido.** **Muda o status:** medir na 3050 o tempo de cópia de um expert e o compute por camada; ligar o prefetch no `moe-cache` e medir tok/s.
 
 ## H10: cold start
-O lens não existe para a camada 0 e é o mais fraco em 0→1 (C@8 0,646 / 0,662; a maior perda de d é nas camadas iniciais). O PLANO §7 aposta em lens + confiança para o cold start; **o dado do OLMoE não sustenta isso para as primeiras camadas**. Sinal alternativo (embedding do token, histórico curto) é próximo passo.
+O lens não existe para a camada 0 e é o mais fraco em 0→1 (C@8 0,646 / 0,662; a maior perda de d é nas camadas iniciais). O PLANO §7 aposta em lens + confiança para o cold start; **o dado do OLMoE não sustenta isso para as primeiras camadas**.
+
+**Testado o embedding do token como sinal alternativo** (`scripts/moe_cold_start.py`, `METRICS.md` §7). O router da camada t é aplicado a `rmsnorm(embedding)·g[t]` (o embedding é o hidden que entra na camada 0 e é conhecido antes de qualquer cálculo). O embedding offline foi **validado exatamente** contra o `attn_norm-0` que o llama.cpp calculou (erro 6e-8; `data/embedding-check.txt`). Cobertura @8, EN / PT (acaso 0,125):
+
+| Camada | router no embedding | lens da camada anterior (d=1) | histórico do mesmo token (já visto) |
+|---|---|---|---|
+| 0 | 0,180 / 0,197 | n/a | 0,620 / 0,518 |
+| 1 | 0,295 / 0,334 | 0,646 / 0,662 | 0,670 / 0,645 |
+| 2 | 0,367 / 0,395 | 0,785 / 0,785 | 0,749 / 0,730 |
+| 3 | 0,324 / 0,363 | 0,842 / 0,846 | 0,746 / 0,692 |
+
+- **Camada 0 pelo embedding é fraco:** só ~1,4–1,6× o acaso (@8); em @16, 0,302 / 0,332 contra acaso 0,25. Nas camadas 1–3 o lens da camada anterior é muito melhor que o embedding.
+- **O histórico por token é forte na camada 0:** nos tokens cujo id já apareceu no fluxo (75,2% / 70,7% dos tokens pontuados), os experts que o mesmo token usou da última vez cobrem 0,620 / 0,518 dos reais; a política "histórico onde há, senão embedding" dá 0,508 / 0,421 (contra 0,180 / 0,197 só com o embedding). O roteamento da camada 0 é, portanto, muito específico da **identidade do token**, mas o router aplicado ao embedding cru não captura isso.
+- **Causa NÃO testada:** uma hipótese é que a atenção da camada 0 altera o residual antes do router (a entrada do router é `norm(emb + attn(emb))`, não `norm(emb)`), mas isso não foi medido.
+- **Histórico não é zero-shot** (D9): serve como referência e como pista (H13).
+**Conclusão:** para as camadas 0–1 o dado do OLMoE **não** sustenta "lens + confiança cobre o cold start"; a única fonte forte encontrada é a identidade do token via memória do fluxo.
 
 ## H11: teacher-forced ≈ decode (ARGUMENTADA)
 O modelo é causal: o hidden e o roteamento do token t dependem só dos tokens ≤ t, logo reexecutar o texto em ordem dá o roteamento que um decode produziria **para esses mesmos tokens** (a menos de diferenças numéricas entre kernels de prefill em lote e decode incremental, não verificadas). **Não cobre** o texto gerado pelo próprio modelo, cuja distribuição pode diferir. **Muda o status:** captura durante geração real e comparação.
 
 ## H12: transferência para o Qwen3-30B-A3B
 O alvo tem 128 experts/camada (vs 64): o acaso em top-8 cai de 12,5% para 6,25%, e a janela deixa de ser quase "todos os experts". Pode ir para qualquer lado. **Não medido.** Não cabe confortavelmente nos 16 GB do dev; fazer em casa ou com quant menor.
+
+---
+
+## H13: tabela token→experts derivada só dos pesos (ABERTA; ideia)
+**Motivação:** o histórico por token prediz a camada 0 (H10: 0,62 / 0,52 quando já visto) mas exige ter visto o token. Se o roteamento do modelo *para cada token do vocabulário, isolado* (rodar as primeiras camadas num contexto de 1 token) predisser o roteamento em contexto, uma tabela de ~50 mil tokens × top-8 (~0,4 MB por camada em ids de 1 byte) viria só dos pesos, **sem dados**. Fronteira da definição de zero-shot (D9): é um pré-cálculo do próprio modelo, não profiling de dados; teria de ser rotulada assim.
+**Não testada.** Como testar aqui: modo da ferramenta de captura que roda cada token distinto como sequência de 1 token (limpando a KV entre eles) e compara o top-k isolado com o top-k em contexto, camada a camada. **Muda o status:** cobertura em contexto da tabela isolada, por camada.
 
 ---
 

@@ -111,6 +111,35 @@ python -I -X utf8 docs/airllm-integration/tools/coverage_tokens.py > docs/airllm
 - SHA256 do modelo calculado localmente = o publicado pelo Hugging Face.
 - Python real 3.14.6 (eu havia anotado 3.14.9 do cabeçalho do sistema; corrigido).
 
+## E15. Validação do embedding offline (pré-requisito do cold start)
+- **Beco sem saída:** tentei capturar `inp_embd` (probe estendido): 0 camadas capturadas. Lendo `llama-graph.cpp:2854–2984`: `inp_embd` (l.2884) só nomeia o *placeholder de entrada* do caminho de embeddings crus; o embedding de tokens é `embd0 = ggml_get_rows(tok_embd, tokens)` (l.2898), **sem nome**, e o resultado final sai de `ggml_build_forward_select`. Removi esse caso especial da ferramenta.
+- **Solução:** `attn_norm-0` = `rmsnorm(embedding)·g` (olmoe.cpp:78) e o lens só precisa de `rmsnorm(embedding)`. A ferramenta ganhou `PROBE_KINDS` (lista de tipos; `attn_norm` só sob pedido, para não somar ~400 MB por captura). Padrão inalterado: regressão com 64 tokens = 82 arquivos (80 + `tokens.bin` + `meta.txt`), 0 `attn_norm`.
+```
+PROBE_KINDS=attn_norm PROBE_OUT=C:/dev/probe_embd_check PROBE_MAX_TOKENS=200 ./llama-moe-route-probe.exe -m <gguf> -f C:/dev/corpus1.txt -t 6 -c 4096
+python -I -X utf8 scripts/moe_check_embedding.py --probe C:/dev/probe_embd_check --gguf <gguf> --gguf-py gguf-py
+```
+- **Resultado (gate):** `token_embd.weight` é Q4_K; `max |rmsnorm(embedding dequantizado)·g − attn_norm-0 gravado| = 5,96e-08` (relativo 9,2e-08; tolerância aceita 1e-4). Saída em `data/embedding-check.txt`.
+- Erro meu no caminho: `moe_check_embedding.py` chamou `read_meta` com o caminho do arquivo em vez do diretório da captura (falhou na 1ª execução; corrigido).
+
+## E16. Cold start: router das camadas 0–3 sobre o embedding (H10)
+```
+python -I -X utf8 scripts/moe_cold_start.py --probe C:/dev/probe_olmoe --gguf <gguf> --gguf-py gguf-py     # idem probe_olmoe_pt
+```
+- Compara: `emb` (zero-shot), `prev` (lens de ℓ−1, d=1), `hist` (mesmo token, última vez: **não** zero-shot) e `mix`. 1ª ocorrência do token no fluxo: 24,8% (EN) / 29,3% (PT) dos tokens pontuados.
+- Resultado e interpretação: `HYPOTHESES.md` H10, `METRICS.md` §7. Em uma linha: o embedding sozinho é fraco na camada 0 (@8 = 0,180 / 0,197, acaso 0,125); o histórico por token é forte (0,620 / 0,518 nos já vistos). Disso nasce H13.
+
+## E17. Adapter online do lens (H3)
+```
+python -I -X utf8 scripts/moe_lens_adapter.py --probe C:/dev/probe_olmoe --gguf <gguf> --gguf-py gguf-py      # idem probe_olmoe_pt; ~35 s cada
+```
+- Treino: tokens pontuados `[64, 64+T)`, T ∈ {256, 512, 1000}; teste: tokens ≥ 1100 (mesmos para todo método); d ∈ {1,2,3}; 42 pares (ℓ→ℓ+d). Força do ridge por hold-out (80/20) dentro da janela de treino.
+- Resultado: `HYPOTHESES.md` H3, `METRICS.md` §8. O `raw@8` aqui (EN d=1: 0,874) difere de 0,871 do §2 porque o conjunto de tokens avaliados é outro (≥1100 em vez de ≥64): não é discrepância.
+
+## E18. Publicação no fork
+- Branch `moe-predictive` criada a partir de `master` (`4530d1c`), commits separados e revisáveis: (1) fixes de MinGW do `cpp-httplib` (isolados, descartáveis); (2) `llama-moe-route-probe`; (3) scripts de análise/simulação/registro; (4) documentação. Autorizado pelo usuário (commit e push).
+- `git push -u origin moe-predictive`: confirmado no remoto (`git ls-remote` = HEAD local). Sem push forçado; `master` intocada.
+- Descobertas do commit: os 3 `.bat` de `tools/` eram **ignorados pelo `.gitignore`** (adicionados com `git add -f`); o corpus EN (579 CR, vindo de arquivos CRLF do Windows) teria sido normalizado para LF pelo git → `data/*/corpus.txt -text` em `docs/airllm-integration/.gitattributes`; bytes no commit = originais (27.461 e 29.214).
+
 ---
 
 ## Registro de erros meus, correções e becos
@@ -127,3 +156,8 @@ python -I -X utf8 docs/airllm-integration/tools/coverage_tokens.py > docs/airllm
 | 8 | Python 3.14.9 | 3.14.6 (E14) |
 | 9 | Numeração do ledger de memória (`[26]` = paper do Fate) | A do ledger/plano vale: Fate = `[11]`, repo FATE = `[25]` |
 | 10 | Comandos bloqueados em turnos disparados por notificação (`rm -rf`, `powershell -Command`) | Usar outro comando ou esperar turno do usuário |
+| 11 | Supus que o grafo nomeasse o embedding de tokens como `inp_embd` | É só o placeholder do caminho de embeddings crus; usei `attn_norm-0` (E15) |
+| 12 | `moe_check_embedding.py` passou o arquivo, não o diretório, ao `read_meta` | Corrigido na 1ª execução |
+| 13 | Disse que os `.bat` estavam salvos em `tools/` | Estavam ignorados pelo `.gitignore`; adicionados com `git add -f` (E18) |
+| 14 | `corpus.txt` normalizado de CRLF para LF pelo git | `.gitattributes` `-text` (E18) |
+| 15 | Lista de ganho por camada do adapter: "camadas finais +0,01 a +0,05" | Só vale no EN; no PT vai a +0,09 (corrigido em H3) |

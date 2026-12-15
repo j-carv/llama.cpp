@@ -47,3 +47,11 @@ Formato: **decisão**, contexto/motivo, consequência, e o que a reverteria. Dat
 ## D10. Texto de teste: teacher-forced em prosa técnica (limitação aceita, a ampliar)
 - **Motivo:** prefill é barato em CPU e, sendo o modelo causal, o roteamento teacher-forced de um texto é o que um decode daquele mesmo texto veria (ARGUMENTADO, H11).
 - **Limitação:** os dois textos são prosa técnica (ver `data/corpus-coverage.txt`); **sem código, chat ou matemática**.
+
+## D11. Qualquer análise que use dados reconstruídos offline tem de ter um gate exato
+- **Regra (estende D6):** o embedding lido do GGUF só entra numa análise depois de reproduzir, exatamente, um tensor que o llama.cpp calculou: aqui `rmsnorm(embedding)·g` contra o `attn_norm-0` gravado (erro 6e-8; `scripts/moe_check_embedding.py`). O grafo não dá nome ao embedding de tokens, por isso o gate usa o `attn_norm`.
+- **Consequência:** `PROBE_KINDS` na ferramenta de captura (tipos opcionais, sem inflar as capturas normais).
+
+## D12. Fluxo de repositório
+- Trabalho na branch `moe-predictive`, **nunca** direto na `master`; commits pequenos por assunto; os fixes de MinGW num commit isolado e descartável; sem push forçado; arquivos de dados exatos marcados `-text`.
+- Push só com autorização do usuário (dada em 2026-12-15 para esta branch).

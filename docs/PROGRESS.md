@@ -115,6 +115,11 @@ C = 16 slots/camada (25% dos 64 experts), m = 8 (= n_expert_used). Valores EN (P
 ### Políticas de prefetch com tamanho variável (verificado; detalhes em `airllm-integration/`)
 `scripts/moe_prefetch_policy.py`: o lens é achatado (prob. média 0,42 nos top-8), então a confiança é um sinal fraco. Por limiar de probabilidade (`theta`), o prefetch tem 5–17% menos stalls que um `fixed m` com as mesmas transferências (C=16, d=2, `theta 0.03` ≈ 6,3 experts: stalls 0,98 / transferências 2,98 no EN; 1,17 / 3,96 no PT), mas por massa acumulada (`tau`) nunca é melhor que `fixed m` (0 de 84 pontos). Ganho **modesto**; não muda a conclusão de que a viabilidade depende da banda real (só medível na 3050). `fixed 8` continua um bom ponto de operação.
 
+### Cold start e adapter online (verificado; detalhes em `airllm-integration/`)
+- **Publicado:** branch `moe-predictive` no fork (commit/push autorizados). Corpus byte-exato (`.gitattributes`).
+- **Embedding como sinal de cold start (H10):** validado exatamente contra o `attn_norm-0` do llama.cpp (erro 6e-8). Router no embedding: camada 0 = 0,180 / 0,197 @8 (acaso 0,125): fraco. Histórico do mesmo token (não zero-shot): 0,620 / 0,518 nos tokens já vistos. Sugere uma tabela token→experts (H13, não testada).
+- **Adapter online do lens (H3):** ridge treinado nos primeiros tokens do fluxo: +0,038/+0,052 (d=1), +0,044/+0,078 (d=2), +0,062/+0,117 (d=3) de cobertura @8; d=2: 0,797→0,842 (EN), 0,780→0,858 (PT). ~Metade do ganho é só popularidade (viés por expert). Não chega a 90% em d=2 com 8 candidatos.
+
 ### Próximos passos
 - [x] 2ª captura em outro domínio (PT-BR) — feito, acima.
 - [x] Lookahead > 1 camada (ℓ→ℓ+2, ℓ→ℓ+3, ℓ→ℓ+4) — feito, acima.

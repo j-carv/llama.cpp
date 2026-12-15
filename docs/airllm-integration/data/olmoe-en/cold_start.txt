@@ -1,0 +1,12 @@
+model=C:/dev/models/OLMoE-1B-7B-0125-Instruct-Q4_K_M.gguf
+tokens=3000  token_embd is Q4_K  K=8 E=64  scored from token 64
+tokens scored: 2936; first occurrence of the token id in the stream: 727 (24.8%)
+
+chance at 8 = 0.125
+  layer | emb@8  emb@12  emb@16 | prev(d=1)@8 | hist: seen%  cov(seen)  cov(all) | mix cov | emb@8 on first occurrence (n=727) | emb@8 on seen
+      0 | 0.180  0.240  0.302 |      -      |       75.2    0.620    0.466  | 0.508   |            0.169                  |        0.183
+      1 | 0.295  0.364  0.424 |    0.646    |       75.2    0.670    0.504  | 0.582   |            0.313                  |        0.289
+      2 | 0.367  0.436  0.487 |    0.785    |       75.2    0.749    0.564  | 0.667   |            0.418                  |        0.350
+      3 | 0.324  0.414  0.473 |    0.842    |       75.2    0.746    0.561  | 0.647   |            0.347                  |        0.317
+
+written to C:/dev/probe_olmoe\cold_start.json

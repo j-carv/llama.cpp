@@ -1,0 +1,3 @@
+token_embd.weight is Q4_K; 200 tokens; n_embd 2048; eps 1e-05
+max |rmsnorm(dequantized embedding) * g - recorded attn_norm-0| = 5.960e-08  (relative to the largest value: 9.215e-08)
+embedding check passed

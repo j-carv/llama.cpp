@@ -643,3 +643,95 @@ Nota: o "router lens ~83%" do plano aplica o router de ℓ+1 ao hidden que *entr
 
 </details>
 
+## 7. Cold start: router das primeiras camadas aplicado ao embedding do token
+
+Cobertura dos n_expert_used experts reais. `emb` = router da camada t sobre `rmsnorm(embedding)·g[t]` (zero-shot); `prev` = proxy C a partir de `l_out[t-1]` (d=1). `hist` **NÃO é zero-shot** (usa o histórico de ativação do fluxo): experts que o mesmo token usou da última vez nessa camada; `visto` = fração de tokens cujo id já apareceu antes; `cov(visto)` = cobertura nesses; `cov(todos)` = contando 0 onde não há histórico; `mix` = `hist` onde há, senão `emb` top-K. O embedding offline foi validado contra o `attn_norm-0` gravado (`data/embedding-check.txt`).
+
+### 7.olmoe-en (1ª ocorrência do token no fluxo: 24.8% dos tokens pontuados; acaso em @8 = 0.125)
+
+| camada | emb@8 | emb@12 | emb@16 | prev d=1 @8 | hist: visto | hist cov(visto) | hist cov(todos) | mix | emb@8 1ª ocorrência | emb@8 já visto |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 0.180 | 0.240 | 0.302 | - | 75.2% | 0.620 | 0.466 | 0.508 | 0.169 | 0.183 |
+| 1 | 0.295 | 0.364 | 0.424 | 0.646 | 75.2% | 0.670 | 0.504 | 0.582 | 0.313 | 0.289 |
+| 2 | 0.367 | 0.436 | 0.487 | 0.785 | 75.2% | 0.749 | 0.564 | 0.667 | 0.418 | 0.350 |
+| 3 | 0.324 | 0.414 | 0.473 | 0.842 | 75.2% | 0.746 | 0.561 | 0.647 | 0.347 | 0.317 |
+
+### 7.olmoe-pt (1ª ocorrência do token no fluxo: 29.3% dos tokens pontuados; acaso em @8 = 0.125)
+
+| camada | emb@8 | emb@12 | emb@16 | prev d=1 @8 | hist: visto | hist cov(visto) | hist cov(todos) | mix | emb@8 1ª ocorrência | emb@8 já visto |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 0.197 | 0.266 | 0.332 | - | 70.7% | 0.518 | 0.366 | 0.421 | 0.185 | 0.201 |
+| 1 | 0.334 | 0.412 | 0.480 | 0.662 | 70.7% | 0.645 | 0.457 | 0.551 | 0.324 | 0.338 |
+| 2 | 0.395 | 0.473 | 0.530 | 0.785 | 70.7% | 0.730 | 0.516 | 0.632 | 0.395 | 0.395 |
+| 3 | 0.363 | 0.449 | 0.518 | 0.846 | 70.7% | 0.692 | 0.490 | 0.586 | 0.329 | 0.376 |
+
+## 8. Adapter online do lens (H3)
+
+Proxy C de ℓ para ℓ+d. `raw` = lens congelado; `bias` = offset por expert (média de logit real − lens na janela de treino: prior de popularidade do fluxo); `ridge` = correção `S0 + X·Δ` por regressão ridge (forma dual; força escolhida por hold-out **dentro** da janela). Treino = `T` tokens pontuados a partir do início; teste = tokens ≥ `test_from`, os mesmos para todo método. Usa o histórico **deste** fluxo, logo **não é** zero-history (ver DECISIONS D9).
+
+### 8.olmoe-en (teste: tokens 1100..2999)
+
+| d | T | pares | raw@8 | bias@8 | ridge@8 | ridge−raw @8 | raw@12 | bias@12 | ridge@12 | força do ridge (moda) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 256 | 15 | 0.874 | 0.894 | 0.907 | +0.033 | 0.957 | 0.968 | 0.976 | 0.01 |
+| 1 | 512 | 15 | 0.874 | 0.895 | 0.909 | +0.035 | 0.957 | 0.968 | 0.977 | 0.01 |
+| 1 | 1000 | 15 | 0.874 | 0.893 | 0.912 | +0.038 | 0.957 | 0.968 | 0.979 | 0.1 |
+| 2 | 256 | 14 | 0.797 | 0.820 | 0.837 | +0.039 | 0.909 | 0.928 | 0.940 | 0.01 |
+| 2 | 512 | 14 | 0.797 | 0.821 | 0.841 | +0.044 | 0.909 | 0.928 | 0.943 | 0.1 |
+| 2 | 1000 | 14 | 0.797 | 0.817 | 0.842 | +0.044 | 0.909 | 0.925 | 0.944 | 0.1 |
+| 3 | 256 | 13 | 0.739 | 0.765 | 0.792 | +0.052 | 0.861 | 0.886 | 0.907 | 0.1 |
+| 3 | 512 | 13 | 0.739 | 0.766 | 0.800 | +0.060 | 0.861 | 0.886 | 0.913 | 1.0 |
+| 3 | 1000 | 13 | 0.739 | 0.763 | 0.801 | +0.062 | 0.861 | 0.883 | 0.916 | 0.1 |
+
+Por camada de origem, d=2, maior janela (raw@8 → ridge@8):
+
+| ℓ | raw@8 | ridge@8 | ganho |
+|---|---|---|---|
+| 0 | 0.638 | 0.742 | +0.104 |
+| 1 | 0.703 | 0.792 | +0.089 |
+| 2 | 0.704 | 0.791 | +0.087 |
+| 3 | 0.765 | 0.828 | +0.063 |
+| 4 | 0.755 | 0.812 | +0.058 |
+| 5 | 0.803 | 0.823 | +0.020 |
+| 6 | 0.833 | 0.849 | +0.016 |
+| 7 | 0.875 | 0.888 | +0.013 |
+| 8 | 0.839 | 0.869 | +0.030 |
+| 9 | 0.827 | 0.865 | +0.038 |
+| 10 | 0.855 | 0.882 | +0.026 |
+| 11 | 0.868 | 0.887 | +0.019 |
+| 12 | 0.887 | 0.897 | +0.010 |
+| 13 | 0.813 | 0.858 | +0.046 |
+
+### 8.olmoe-pt (teste: tokens 1100..2999)
+
+| d | T | pares | raw@8 | bias@8 | ridge@8 | ridge−raw @8 | raw@12 | bias@12 | ridge@12 | força do ridge (moda) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 256 | 15 | 0.874 | 0.897 | 0.910 | +0.036 | 0.960 | 0.973 | 0.981 | 0.01 |
+| 1 | 512 | 15 | 0.874 | 0.899 | 0.919 | +0.045 | 0.960 | 0.974 | 0.985 | 0.1 |
+| 1 | 1000 | 15 | 0.874 | 0.899 | 0.925 | +0.052 | 0.960 | 0.974 | 0.988 | 1.0 |
+| 2 | 256 | 14 | 0.780 | 0.817 | 0.833 | +0.053 | 0.901 | 0.929 | 0.941 | 0.01 |
+| 2 | 512 | 14 | 0.780 | 0.821 | 0.847 | +0.067 | 0.901 | 0.931 | 0.951 | 1.0 |
+| 2 | 1000 | 14 | 0.780 | 0.821 | 0.858 | +0.078 | 0.901 | 0.932 | 0.959 | 1.0 |
+| 3 | 256 | 13 | 0.702 | 0.758 | 0.783 | +0.082 | 0.831 | 0.882 | 0.903 | 0.01 |
+| 3 | 512 | 13 | 0.702 | 0.764 | 0.802 | +0.100 | 0.831 | 0.886 | 0.918 | 1.0 |
+| 3 | 1000 | 13 | 0.702 | 0.765 | 0.819 | +0.117 | 0.831 | 0.886 | 0.930 | 1.0 |
+
+Por camada de origem, d=2, maior janela (raw@8 → ridge@8):
+
+| ℓ | raw@8 | ridge@8 | ganho |
+|---|---|---|---|
+| 0 | 0.599 | 0.806 | +0.207 |
+| 1 | 0.647 | 0.812 | +0.166 |
+| 2 | 0.682 | 0.784 | +0.101 |
+| 3 | 0.732 | 0.812 | +0.080 |
+| 4 | 0.770 | 0.837 | +0.067 |
+| 5 | 0.794 | 0.838 | +0.044 |
+| 6 | 0.809 | 0.851 | +0.042 |
+| 7 | 0.840 | 0.884 | +0.044 |
+| 8 | 0.828 | 0.870 | +0.041 |
+| 9 | 0.814 | 0.885 | +0.071 |
+| 10 | 0.846 | 0.893 | +0.047 |
+| 11 | 0.843 | 0.892 | +0.049 |
+| 12 | 0.869 | 0.912 | +0.044 |
+| 13 | 0.845 | 0.939 | +0.094 |
+

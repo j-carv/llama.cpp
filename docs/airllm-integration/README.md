@@ -12,10 +12,10 @@ Pasta de rastreabilidade do projeto: **tudo o que foi medido, decidido, hipoteti
 ## 1. Estado em 2026-12-15
 
 - **Objetivo:** rodar modelos MoE grandes em hardware modesto (alvo: RTX 3050 8 GB VRAM + 16 GB RAM) prevendo **quais experts carregar antes de precisarem**, sem treino, sem histórico de ativação e sem profiling offline (*zero-shot*, definição em `DECISIONS.md` D10).
-- **Feito e verificado:** build do llama.cpp (fork `j-carv/llama.cpp`) com MSVC; ferramenta de captura de roteamento (`llama-moe-route-probe`); análise offline do *router lens*; simulação de cache LRU com prefetch; políticas de prefetch com tamanho variável. Tudo no **OLMoE-1B-7B** (64 experts, top-8) em CPU.
+- **Feito e verificado:** build do llama.cpp (fork `j-carv/llama.cpp`) com MSVC; ferramenta de captura de roteamento (`llama-moe-route-probe`); análise offline do *router lens*; simulação de cache LRU com prefetch; políticas de prefetch com tamanho variável; teste do embedding do token como sinal de cold start; adapter online do lens. Tudo no **OLMoE-1B-7B** (64 experts, top-8) em CPU.
 - **Hipótese central (H0) continua ABERTA.** O alvo é o Qwen3-30B-A3B (128 experts) na 3050; só o OLMoE foi medido, e **nada foi medido em GPU, em tempo ou em tok/s**.
 - **O que o OLMoE sustenta até aqui:** o router lens prevê bem sem treino; um prefetch guiado por ele reduz muito as cargas síncronas **em contagem**, ao custo de mais transferências. Se esse custo de banda compensa é a pergunta decisiva e só a 3050 responde (H9).
-- **Código não commitado** (ver §5).
+- **Código e documentação commitados e publicados** na branch `moe-predictive` do fork `j-carv/llama.cpp` (ver §5).
 
 ## 2. Resultados-chave (OLMoE-1B-7B Q4_K_M, 3000 tokens por texto; EN / PT)
 
@@ -36,6 +36,11 @@ Fonte de cada número: `METRICS.md` (seção entre parênteses). **Os dois texto
 | Política `theta 0.03` (≈6,3 experts), C=16, d=2: stalls / transferências | 0,98 / 2,98 e 1,17 / 3,96 | §6 |
 | `theta` vs `fixed m` com as mesmas transferências | 14% / 9% menos stalls (faixa nos 12 casos: 5–17%) | §6 |
 | `tau` (massa acumulada) vs `fixed m` | nunca melhor: 0 de 84 pontos com ganho > 0,005 (só empata perto de m=16) | §6 |
+| **Cold start**, camada 0 pelo router no embedding do token, 8 candidatos (acaso 0,125) | 0,180 / 0,197 (fraco; embedding validado, erro 6e-8) | §7 |
+| Camada 0 pelo histórico do mesmo token (**não** zero-shot), tokens já vistos | 0,620 / 0,518 | §7 |
+| **Adapter online** (ridge, T=1000), cobertura @8 em d=2: cru → adapter | 0,797 → 0,842 / 0,780 → 0,858 | §8 |
+| Mesmo adapter, d=1 e d=3 (ganho sobre o cru) | +0,038 / +0,052 e +0,062 / +0,117 | §8 |
+| Parte do ganho do adapter que é só popularidade (viés por expert), d=2 | +0,020 / +0,041 de +0,044 / +0,078 | §8 |
 
 **Contagens, não tempo.** A simulação assume que o prefetch termina antes do uso e não mede banda real.
 
@@ -52,6 +57,8 @@ Fonte de cada número: `METRICS.md` (seção entre parênteses). **Os dois texto
 | `LITERATURE.md` | as 53 fontes do ledger e o que o projeto tira de cada uma |
 | `data/<conjunto>/` | dados pequenos e reproduzíveis de cada captura (abaixo) |
 | `data/corpus-coverage.txt` | quanto de cada texto os 3000 tokens realmente cobrem |
+| `data/embedding-check.txt` | validação exata do embedding offline (erro 6e-8 contra o `attn_norm-0` do llama.cpp) |
+| `.gitattributes` | mantém os `corpus.txt` byte-exatos (o EN tem CRLF) |
 | `tools/` | scripts `.bat` de build (antes só em `C:\dev`), diff dos patches no fork, script de cobertura do corpus |
 
 `data/olmoe-en/` e `data/olmoe-pt/` contêm: `meta.txt`, `topk.npy` (int16 `[camada, token, expert]`, os experts escolhidos), `tokens.npy` (ids), `corpus.txt` (o texto de entrada completo), `analysis.json`/`cache_sim.json`/`policy_sim.json` (resultados) e `analysis.txt`/`cache_sim.txt`/`policy_sim.txt` (a saída literal dos scripts).
@@ -75,6 +82,12 @@ G=C:/dev/models/OLMoE-1B-7B-0125-Instruct-Q4_K_M.gguf
 python -I scripts/moe_route_analysis.py  --probe C:/dev/probe_olmoe --gguf $G --gguf-py gguf-py
 python -I scripts/moe_cache_sim.py       --probe C:/dev/probe_olmoe --gguf $G --gguf-py gguf-py
 python -I scripts/moe_prefetch_policy.py --probe C:/dev/probe_olmoe --gguf $G --gguf-py gguf-py
+python -I -X utf8 scripts/moe_cold_start.py   --probe C:/dev/probe_olmoe --gguf $G --gguf-py gguf-py
+python -I -X utf8 scripts/moe_lens_adapter.py --probe C:/dev/probe_olmoe --gguf $G --gguf-py gguf-py
+
+# (uma vez) validar o embedding offline: captura de 200 tokens só com attn_norm, e a checagem
+PROBE_KINDS=attn_norm PROBE_OUT=C:/dev/probe_embd_check PROBE_MAX_TOKENS=200 ./llama-moe-route-probe.exe -m $G -f <texto> -t 6 -c 4096
+python -I -X utf8 scripts/moe_check_embedding.py --probe C:/dev/probe_embd_check --gguf $G --gguf-py gguf-py
 
 # 3. registrar
 python -I scripts/moe_docs.py save --probe C:/dev/probe_olmoe --name <conjunto> --corpus <texto> \
@@ -82,7 +95,7 @@ python -I scripts/moe_docs.py save --probe C:/dev/probe_olmoe --name <conjunto> 
 python -I scripts/moe_docs.py report --data docs/airllm-integration/data --out docs/airllm-integration/METRICS.md
 ```
 
-## 5. Estado do código (nada commitado)
+## 5. Estado do código (branch `moe-predictive`, publicada no fork)
 
 Base: commit `4530d1c836d84d77a9956e2f2d7d575cf0ccb0b2` (2026-12-15, "cuda : keep MUL_MAT_ID tiles contiguous per expert (#34805)"), branch `master`, remoto `origin = j-carv/llama.cpp`.
 
@@ -96,18 +109,22 @@ Base: commit `4530d1c836d84d77a9956e2f2d7d575cf0ccb0b2` (2026-12-15, "cuda : kee
 | `scripts/moe_cache_sim.py` | novo | simulação LRU + prefetch, com 2 autotestes exatos |
 | `scripts/moe_prefetch_policy.py` | novo | políticas de tamanho variável |
 | `scripts/moe_docs.py` | novo | `save`/`report` desta pasta |
+| `scripts/moe_check_embedding.py` | novo | valida o embedding offline contra o `attn_norm-0` gravado (gate) |
+| `scripts/moe_cold_start.py` | novo | router das camadas 0–3 sobre o embedding; baseline de histórico por token |
+| `scripts/moe_lens_adapter.py` | novo | adapter online (viés e ridge) do lens |
 | `docs/PLANO-…`, `docs/PROGRESS.md`, `docs/airllm-integration/` | novos | documentação |
 
-**Risco:** é tudo trabalho não commitado num clone local. `tools/fork-cmake-patches.diff` guarda só os 3 patches de CMake. Recomendado: commit numa branch (ex.: `moe-predictive`) antes de qualquer outra coisa; ainda **não** foi feito (depende de você).
+Commits separados e revisáveis (`git log moe-predictive`); os fixes de MinGW (`common/`, `vendor/cpp-httplib/`) estão num commit próprio, **descartável** (desnecessários com MSVC, D4). `master` não foi tocada. `tools/fork-cmake-patches.diff` guarda esses patches. Push feito com autorização do usuário.
 
 ## 6. Próximos passos (por valor)
 
 1. **3050 (casa):** timing real: transferência de experts × compute por camada; patch de hit/miss por camada no `moe-cache` (compila aqui, só roda com GPU); `LLAMA_MOE_CACHE_TRACE` nativo. Responde H9.
 2. **Modelo com 128 experts** (Qwen3-30B-A3B no alvo): H12.
 3. **Captura em decode** (geração token a token) e **textos de outros domínios** (código, chat, matemática): H11 e generalização.
-4. **Camadas 0–1** (sem lens ou com lens fraco): H10.
+4. **Camadas 0–1:** o embedding sozinho foi fraco (H10); testar a tabela token→experts derivada dos pesos, rodando cada token do vocabulário isolado (H13).
 5. Confiança por **margem entre scores** em vez de probabilidade absoluta (a distribuição do lens é achatada: prob. média 0,42 nos top-8).
 6. Política de cache real (LRFU do `moe-cache`) no lugar do LRU simulado.
+7. Repetir o adapter online (H3) e a simulação de cache em fluxos mais longos e de outros domínios (deriva), e medir o custo real do ajuste.
 
 ## 7. Convenções
 
