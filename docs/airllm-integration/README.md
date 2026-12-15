@@ -118,6 +118,8 @@ Commits separados e revisáveis (`git log moe-predictive`); os fixes de MinGW (`
 
 ## 6. Próximos passos (por valor)
 
+**DECIDIDO PELO USUÁRIO (2026-12-15): o foco principal é o regime AirLLM** (D13), com modelos de **30 a 70B** no disco dele (o K3 não cabe), e **generalista**, não só o notebook de dev (D14). Candidatos e bytes por token: `data/candidates.txt`. **Ainda não implementado:** o benchmark de I/O portátil (`llama-moe-io-bench`: GB/s por tamanho de bloco × leituras em paralelo, sem cache do SO), que substitui o T5 com DiskSpd do handoff (flags de memória, não testados).
+
 **Atenção ao regime (D13, H19):** o que foi medido e o handoff são do regime "quase cabe" (30B). O objetivo original, **acelerar o regime AirLLM** (modelo ≫ RAM, ex. Kimi K3 em 292 s/token), é outro: pela conta, o ganho dominante ali é ler o disco em velocidade cheia (~37× no papel), e a predição é secundária. Próximo passo desse regime: medir a leitura real do SSD (leituras de ~17 MB em paralelo) e o motor de streaming.
 
 **Teste em casa: roteiro completo, comandos e critérios em [`../handoff.md`](../handoff.md).** Ideias de melhoria ainda não testadas: H14–H18 em `HYPOTHESES.md` (H14–H16 se testam no simulador do dev, sem GPU).

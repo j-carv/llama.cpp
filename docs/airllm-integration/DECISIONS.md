@@ -57,6 +57,11 @@ Formato: **decisão**, contexto/motivo, consequência, e o que a reverteria. Dat
 - **Regime B, "AirLLM"** (modelo ≫ RAM, ex. Kimi K3 em ~4 GB de VRAM: gargalo é o disco; 292 s/token hoje): onde o objetivo original do usuário está. A conta (H19) diz que o ganho dominante é **I/O em velocidade cheia**, e a predição é secundária. Meta: s/token e GB lidos por token.
 - **Falha minha:** o plano já dizia que o K3 era só "ilustração", mas eu conduzi o trabalho e o handoff só para o regime A sem deixar claro que o objetivo do usuário era o B. Corrigido aqui e na errata do plano.
 - **Reverter se:** a medição do SSD e do motor de streaming mostrarem que a predição pesa no regime B.
+- **CONFIRMADO PELO USUÁRIO (2026-12-15): o foco principal passa a ser o regime B (AirLLM).** O Kimi K3 **não será baixado** (não cabe no disco dele); ele consegue baixar modelos de **30 a 70B**. Modelos candidatos como degrau do regime: ver `data/candidates.txt` (gerado por `tools/candidate_bytes_per_token.py`).
+
+## D14. Generalista: não projetar para o notebook de dev (instrução do usuário, 2026-12-15)
+- O notebook de dev (i7-1355U, 16 GB, NVMe Micron 477 GB com ~67 GB livres, sem GPU) é só **um** ponto de medição, **não** o alvo. Nada do que for construído pode assumir esta máquina: ferramentas portáveis (Windows/Linux), hardware como parâmetro (tamanho de bloco, paralelismo, RAM, disco, VRAM), e números sempre rotulados com a máquina onde foram medidos.
+- Consequência para o regime B: o teto de I/O (GB/s por tamanho de bloco e nº de leituras em paralelo) tem de ser **medido em cada máquina** e entrar como parâmetro; qualquer conclusão com o disco do notebook vale só para ele.
 
 ## D12. Fluxo de repositório
 - Trabalho na branch `moe-predictive`, **nunca** direto na `master`; commits pequenos por assunto; os fixes de MinGW num commit isolado e descartável; sem push forçado; arquivos de dados exatos marcados `-text`.
