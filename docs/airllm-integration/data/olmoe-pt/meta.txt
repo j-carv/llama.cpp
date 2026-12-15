@@ -1,0 +1,7 @@
+model=C:/dev/models/OLMoE-1B-7B-0125-Instruct-Q4_K_M.gguf
+n_layer=16
+n_embd=2048
+n_expert=64
+n_expert_used=8
+n_tokens=3000
+moe_layers=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15

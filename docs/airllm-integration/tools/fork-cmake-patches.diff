@@ -1,0 +1,48 @@
+diff --git a/common/CMakeLists.txt b/common/CMakeLists.txt
+index c454f6b..a12d45d 100644
+--- a/common/CMakeLists.txt
++++ b/common/CMakeLists.txt
+@@ -153,7 +153,9 @@ if (BUILD_SHARED_LIBS)
+ endif()
+ 
+ target_link_libraries(${TARGET} PUBLIC  llama-common-base)
+-target_link_libraries(${TARGET} PRIVATE cpp-httplib)
++# PUBLIC so cpp-httplib's _WIN32_WINNT=0x0A00 requirement (MinGW) propagates to
++# consumers that include httplib.h through llama-common (e.g. server-context).
++target_link_libraries(${TARGET} PUBLIC cpp-httplib)
+ 
+ if (LLAMA_LLGUIDANCE)
+     include(ExternalProject)
+diff --git a/examples/CMakeLists.txt b/examples/CMakeLists.txt
+index 39f802d..2f9e3b1 100644
+--- a/examples/CMakeLists.txt
++++ b/examples/CMakeLists.txt
+@@ -18,6 +18,7 @@ else()
+     add_subdirectory(debug)
+     add_subdirectory(embedding)
+     add_subdirectory(eval-callback)
++    add_subdirectory(moe-route-probe)
+ 
+     add_subdirectory(gguf-hash)
+     add_subdirectory(gguf)
+diff --git a/vendor/cpp-httplib/CMakeLists.txt b/vendor/cpp-httplib/CMakeLists.txt
+index 9954663..458ee21 100644
+--- a/vendor/cpp-httplib/CMakeLists.txt
++++ b/vendor/cpp-httplib/CMakeLists.txt
+@@ -37,6 +37,16 @@ target_compile_definitions(${TARGET} PRIVATE
+     CPPHTTPLIB_TCP_NODELAY=1
+ )
+ 
++# MinGW's Windows headers do not declare the Win8+ "FromApp" file APIs used by
++# mmap::open (CreateFile2 / CreateFileMappingFromApp / MapViewOfFileFromApp)
++# unless _WIN32_WINNT is raised. MSVC already targets a recent SDK, so this is
++# only needed for the MinGW (WIN32 AND NOT MSVC) toolchain.
++if (WIN32 AND NOT MSVC)
++    # PUBLIC so the define also propagates to consumers that include httplib.h
++    # (llama-common, llama-server, tests): the header rejects _WIN32_WINNT < 0x0A00.
++    target_compile_definitions(${TARGET} PUBLIC _WIN32_WINNT=0x0A00)
++endif()
++
+ set(OPENSSL_NO_ASM ON CACHE BOOL "Disable OpenSSL ASM code when building BoringSSL or LibreSSL")
+ 
+ if (LLAMA_BUILD_BORINGSSL)

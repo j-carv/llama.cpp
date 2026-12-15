@@ -1,0 +1,18 @@
+EN corpus: 27461 bytes, 8661 tokens in total (the probe reported 8660)
+EN: the first 3000 tokens end at byte ~8283 (30.2% of the corpus)
+  README.md[:9000]                 6375 bytes   2414 tokens
+  docs/build.md[:9000]             9000 bytes   2660 tokens
+  src/llama-sampler.cpp[:7000]     7000 bytes   2238 tokens
+  docs/moe-cache.md[:6000]         5080 bytes   1344 tokens
+  README ends at byte 6375; build.md ends at byte ~15377; sampler ends at byte ~22379
+
+PT corpus: 29214 bytes, 10449 tokens in total
+PT: the first 3000 tokens end at byte ~8895 (30.4% of the document)
+PT: headings inside the first 3000 tokens:
+    # Plano de Pesquisa e Engenharia — Motor de Inferência MoE Preditivo para llama.cpp
+    ## 0. Sumário executivo (a ideia em uma página)
+    ## 1. A jornada da ideia (evolução — não perder nenhum passo)
+    ## 2. Insight central: router lens + geometria de activation space
+    ## 3. Estado epistêmico: comprovado vs hipótese
+    ## 4. Becos fechados (o que NÃO funciona — e por quê)
+    ### 4.1 Similaridade de pesos FFN/espectral pra prever routing — DESCARTADO

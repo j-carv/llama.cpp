@@ -1,0 +1,77 @@
+model=C:/dev/models/OLMoE-1B-7B-0125-Instruct-Q4_K_M.gguf
+tokens=3000 n_embd=2048 n_expert=64 n_expert_used=8 moe_layers=16
+
+== step 0: pipeline check (must be ~1.0 / ~0 or the rest is meaningless)
+  layer  0: max|logits - h@W| = 3.58e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 7.15e-07
+  layer  1: max|logits - h@W| = 2.38e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 4.77e-07
+  layer  2: max|logits - h@W| = 2.15e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 9.54e-07
+  layer  3: max|logits - h@W| = 2.15e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 1.91e-06
+  layer  4: max|logits - h@W| = 2.15e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 7.15e-07
+  layer  5: max|logits - h@W| = 2.03e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 7.15e-07
+  layer  6: max|logits - h@W| = 3.10e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 9.54e-07
+  layer  7: max|logits - h@W| = 3.58e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 9.54e-07
+  layer  8: max|logits - h@W| = 4.05e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 1.43e-06
+  layer  9: max|logits - h@W| = 4.53e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 1.43e-06
+  layer 10: max|logits - h@W| = 3.81e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 1.91e-06
+  layer 11: max|logits - h@W| = 3.58e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 1.91e-06
+  layer 12: max|logits - h@W| = 5.25e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 3.81e-06
+  layer 13: max|logits - h@W| = 5.72e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 7.63e-06
+  layer 14: max|logits - h@W| = 5.72e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 3.81e-06
+  layer 15: max|logits - h@W| = 4.29e-06   topk set equal = 1.0000   max|rmsnorm(ffn_inp)*g - ffn_norm| = 1.91e-06
+
+== step 1: router lens  l -> l+1   (coverage of the 8 real experts, tokens 64..2999, chance@8 = 0.125)
+  pair      A@8    A@12   A@16   B@8    B@12   B@16   C@8    C@12   C@16 
+   0 ->  1   0.597   0.720   0.800   0.586   0.711   0.791   0.662   0.776   0.839 
+   1 ->  2   0.765   0.876   0.927   0.764   0.877   0.930   0.785   0.901   0.947 
+   2 ->  3   0.761   0.886   0.939   0.767   0.892   0.940   0.846   0.942   0.971 
+   3 ->  4   0.764   0.888   0.941   0.767   0.892   0.943   0.814   0.925   0.961 
+   4 ->  5   0.822   0.943   0.978   0.824   0.946   0.980   0.864   0.967   0.988 
+   5 ->  6   0.848   0.957   0.985   0.849   0.958   0.985   0.890   0.982   0.996 
+   6 ->  7   0.840   0.952   0.983   0.843   0.955   0.984   0.869   0.972   0.993 
+   7 ->  8   0.864   0.971   0.993   0.864   0.970   0.993   0.896   0.987   0.998 
+   8 ->  9   0.877   0.978   0.995   0.876   0.979   0.995   0.923   0.994   0.999 
+   9 -> 10   0.870   0.972   0.992   0.871   0.972   0.991   0.925   0.994   1.000 
+  10 -> 11   0.886   0.984   0.996   0.883   0.983   0.996   0.903   0.992   0.999 
+  11 -> 12   0.879   0.978   0.995   0.879   0.979   0.995   0.933   0.997   1.000 
+  12 -> 13   0.880   0.979   0.996   0.881   0.979   0.996   0.930   0.995   1.000 
+  13 -> 14   0.896   0.987   0.998   0.894   0.986   0.997   0.957   0.999   1.000 
+  14 -> 15   0.881   0.978   0.996   0.873   0.974   0.996   0.954   0.998   1.000 
+  mean       0.829   0.937   0.968   0.828   0.937   0.968   0.877   0.961   0.979 
+  tokens fully inside top-2K, mean over layers: A=0.821  B=0.824  C=0.884
+
+== step 2: temporal baselines (experts used by the previous w tokens in the same layer)
+  w =   1: coverage = 0.412   mean set size =   8.0 of 64   (chance at that size = 0.125)
+  w =   4: coverage = 0.662   mean set size =  19.7 of 64   (chance at that size = 0.308)
+  w =  16: coverage = 0.893   mean set size =  38.7 of 64   (chance at that size = 0.605)
+  w =  64: coverage = 0.986   mean set size =  54.1 of 64   (chance at that size = 0.845)
+
+== step 3: union of the lens top-8 (proxy C) and the experts of the previous token
+  coverage = 0.929   mean set size = 12.9 of 64   (chance at that size = 0.202)
+
+== step 4: lookahead l -> l+d (coverage of the 8 real experts of layer l+d, chance@8 = 0.125)
+  mean over the source layers that have a layer l+d
+   d   pairs   A@8    A@12   A@16   B@8    B@12   B@16   C@8    C@12   C@16    C fully in top-2K
+   1     15    0.829   0.937   0.968   0.828   0.937   0.968   0.877   0.961   0.979     0.884
+   2     14    0.748   0.874   0.927   0.750   0.875   0.928   0.783   0.903   0.947     0.721
+   3     13    0.678   0.806   0.873   0.684   0.813   0.879   0.705   0.833   0.896     0.538
+   4     12    0.623   0.749   0.823   0.633   0.760   0.833   0.649   0.776   0.848     0.407
+
+  proxy C @8 by source layer (columns d = 1..4, blank = no layer l+d)
+   l =  0   0.662   0.598   0.485   0.352
+   l =  1   0.785   0.642   0.495   0.478
+   l =  2   0.846   0.682   0.611   0.598
+   l =  3   0.814   0.730   0.688   0.638
+   l =  4   0.864   0.775   0.708   0.669
+   l =  5   0.890   0.798   0.761   0.748
+   l =  6   0.869   0.817   0.793   0.760
+   l =  7   0.896   0.845   0.792   0.728
+   l =  8   0.923   0.836   0.771   0.736
+   l =  9   0.925   0.822   0.779   0.700
+   l = 10   0.903   0.851   0.763   0.741
+   l = 11   0.933   0.850   0.814   0.638
+   l = 12   0.930   0.873   0.709     -  
+   l = 13   0.957   0.848     -       -  
+   l = 14   0.954     -       -       -  
+   l = 15     -       -       -       -  
+
+written to C:/dev/probe_olmoe_pt\analysis.json
