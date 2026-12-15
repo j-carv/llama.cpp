@@ -2,6 +2,8 @@
 
 Track de trabalho, atualizado a cada passo relevante. Ideia completa em [`PLANO-motor-moe-preditivo.md`](PLANO-motor-moe-preditivo.md).
 
+> **Teste na máquina de casa (RTX 3050): [`handoff.md`](handoff.md).**
+>
 > **Registro completo (métricas, dados, hipóteses, decisões, ambiente, diário de experimentos): [`airllm-integration/`](airllm-integration/README.md).** Este arquivo é o diário curto; em caso de divergência vale a pasta `airllm-integration/` (o `METRICS.md` de lá é gerado dos dados).
 
 **Objetivo:** motor de inferência derivado do llama.cpp para rodar modelos MoE em hardware modesto — prever quais experts carregar antes de precisar (*router lens* cross-layer + cache preditivo de experts, em vez do LRU reativo atual).

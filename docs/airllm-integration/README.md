@@ -118,6 +118,8 @@ Commits separados e revisáveis (`git log moe-predictive`); os fixes de MinGW (`
 
 ## 6. Próximos passos (por valor)
 
+**Teste em casa: roteiro completo, comandos e critérios em [`../handoff.md`](../handoff.md).** Ideias de melhoria ainda não testadas: H14–H18 em `HYPOTHESES.md` (H14–H16 se testam no simulador do dev, sem GPU).
+
 1. **3050 (casa):** timing real: transferência de experts × compute por camada; patch de hit/miss por camada no `moe-cache` (compila aqui, só roda com GPU); `LLAMA_MOE_CACHE_TRACE` nativo. Responde H9.
 2. **Modelo com 128 experts** (Qwen3-30B-A3B no alvo): H12.
 3. **Captura em decode** (geração token a token) e **textos de outros domínios** (código, chat, matemática): H11 e generalização.

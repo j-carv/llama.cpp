@@ -21,6 +21,11 @@ Rótulos: **SUSTENTADA** (medido/simulado, no escopo indicado), **REFUTADA** (me
 | H11 | O roteamento teacher-forced equivale ao de um decode real | **ARGUMENTADA** |
 | H12 | Os resultados do OLMoE (64 experts) valem para o Qwen3-30B-A3B (128 experts) | **ABERTA** |
 | H13 | Uma tabela token→experts derivada só dos pesos do modelo (sem dados) prediz o roteamento das camadas 0–1 | **ABERTA** (ideia nascida do resultado de H10; não testada) |
+| H14 | Prefetch em estágios (prever longe, corrigir perto) iguala a cobertura de d=1 com a antecedência de d=3 | **ABERTA** (ideia; testável no simulador) |
+| H15 | Orçamento de prefetch por camada (mais candidatos onde o lens é fraco) bate o `m` fixo com as mesmas transferências | **ABERTA** (ideia; testável no simulador) |
+| H16 | Evicção ciente da predição (não despejar o que o lens aponta) reduz stalls sobre LRU | **ABERTA** (ideia; testável no simulador) |
+| H17 | Com modelo > RAM, o prefetch tem de ser em 2 níveis (disco→RAM longe, RAM→VRAM perto) | **ABERTA** (argumentada; só se mede em casa) |
+| H18 | A métrica certa é tok/s contra o cache nativo, não "≥ 80% de hit" | **ABERTA** (decidida pelo T1 do handoff) |
 
 ---
 
@@ -121,6 +126,20 @@ O alvo tem 128 experts/camada (vs 64): o acaso em top-8 cai de 12,5% para 6,25%,
 ## H13: tabela token→experts derivada só dos pesos (ABERTA; ideia)
 **Motivação:** o histórico por token prediz a camada 0 (H10: 0,62 / 0,52 quando já visto) mas exige ter visto o token. Se o roteamento do modelo *para cada token do vocabulário, isolado* (rodar as primeiras camadas num contexto de 1 token) predisser o roteamento em contexto, uma tabela de ~50 mil tokens × top-8 (~0,4 MB por camada em ids de 1 byte) viria só dos pesos, **sem dados**. Fronteira da definição de zero-shot (D9): é um pré-cálculo do próprio modelo, não profiling de dados; teria de ser rotulada assim.
 **Não testada.** Como testar aqui: modo da ferramenta de captura que roda cada token distinto como sequência de 1 token (limpando a KV entre eles) e compara o top-k isolado com o top-k em contexto, camada a camada. **Muda o status:** cobertura em contexto da tabela isolada, por camada.
+
+## H14–H18: alavancas para chegar à meta (ideias, **nenhuma testada**; nascidas dos resultados acima e da leitura do `moe-cache`)
+
+**H14. Prefetch em estágios.** A predição melhora conforme a camada de origem se aproxima: no OLMoE, cobertura @8 de 0,87 (d=1) contra 0,73 (d=3). Em vez de escolher uma distância fixa, prever em d=3 (dá tempo de copiar) e **corrigir** em d=2 e d=1, copiando só a diferença e cancelando o que ainda não saiu. Custo: transferências desperdiçadas dos palpites errados. Teste no dev: estender `moe_cache_sim.py` com uma fila de prefetch por estágios e comparar stalls × transferências com `fixed 8` em d=2 e d=3. **Muda o status:** stalls de d=3 caírem para perto dos de d=1 sem somar transferências demais.
+
+**H15. Orçamento por camada.** O lens é desigual: 0,65 em 0→1 contra 0,95 em 12→13 (EN, d=1). Um `m` fixo gasta transferências onde a predição já é boa e falta onde é fraca. Teste: `m` por camada proporcional à incerteza medida (ex.: menor cobertura ⇒ maior `m`) com o mesmo total de transferências do `fixed 8`. Relaciona-se com H6 (`theta`, que decide por confiança por token e deu 5–17%).
+
+**H16. Evicção ciente da predição.** O LRU simulado pode despejar um expert que o lens acabou de apontar para as próximas camadas. Teste: proteger do despejo os experts previstos para as camadas seguintes (e comparar com LRU puro). O cache real usa LRFU (`src/llama-moe-cache.cpp`), então o ganho real pode ser outro: confirmar contra o hit rate nativo do T1.
+
+**H17. Dois níveis de memória.** O Qwen3-30B-A3B Q4_K_M (18,56 GB) não cabe nos 16 GB de RAM: parte dos misses vem do **disco**, bem mais lento que a RAM. O simulador tem um nível de cache só. Lens a distâncias maiores (menos preciso, mas com mais tempo) serviria o nível disco→RAM, e o lens curto o nível RAM→VRAM. A `docs/moe-cache.md` já tem I/O direto para o caso modelo > RAM, mas **sem predição**. Só se mede em casa.
+
+**H18. A métrica.** "≥ 80% de hit" não é velocidade: um miss custa ~(bytes do expert)/(banda), e hit rate depende do tamanho do cache. O FATE reporta 99,5% de hit na classe de hardware que quase comporta o modelo [fonte 25; não reproduzido]. O critério que importa ao usuário é **tok/s** com o mesmo hardware, contra o cache nativo reativo; o hit serve de diagnóstico. **Muda o status:** T1 do handoff (hit rate e tok/s do cache nativo no Qwen3).
+
+**Alavancas fora da predição (já existem no repositório; medir no T1):** `--moe-cache-cpu-share` (a CPU computa parte dos misses em vez de esperar o upload) e experts em memória pinned (`-lm none`/`mlock`) para o upload em velocidade cheia (`docs/moe-cache.md`).
 
 ---
 
