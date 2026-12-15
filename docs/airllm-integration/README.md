@@ -118,6 +118,8 @@ Commits separados e revisáveis (`git log moe-predictive`); os fixes de MinGW (`
 
 ## 6. Próximos passos (por valor)
 
+**Atenção ao regime (D13, H19):** o que foi medido e o handoff são do regime "quase cabe" (30B). O objetivo original, **acelerar o regime AirLLM** (modelo ≫ RAM, ex. Kimi K3 em 292 s/token), é outro: pela conta, o ganho dominante ali é ler o disco em velocidade cheia (~37× no papel), e a predição é secundária. Próximo passo desse regime: medir a leitura real do SSD (leituras de ~17 MB em paralelo) e o motor de streaming.
+
 **Teste em casa: roteiro completo, comandos e critérios em [`../handoff.md`](../handoff.md).** Ideias de melhoria ainda não testadas: H14–H18 em `HYPOTHESES.md` (H14–H16 se testam no simulador do dev, sem GPU).
 
 1. **3050 (casa):** timing real: transferência de experts × compute por camada; patch de hit/miss por camada no `moe-cache` (compila aqui, só roda com GPU); `LLAMA_MOE_CACHE_TRACE` nativo. Responde H9.

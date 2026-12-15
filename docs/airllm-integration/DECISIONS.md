@@ -52,6 +52,12 @@ Formato: **decisão**, contexto/motivo, consequência, e o que a reverteria. Dat
 - **Regra (estende D6):** o embedding lido do GGUF só entra numa análise depois de reproduzir, exatamente, um tensor que o llama.cpp calculou: aqui `rmsnorm(embedding)·g` contra o `attn_norm-0` gravado (erro 6e-8; `scripts/moe_check_embedding.py`). O grafo não dá nome ao embedding de tokens, por isso o gate usa o `attn_norm`.
 - **Consequência:** `PROBE_KINDS` na ferramenta de captura (tipos opcionais, sem inflar as capturas normais).
 
+## D13. Dois regimes, duas metas (2026-12-15, a pedido de esclarecimento do usuário)
+- **Regime A, "quase cabe"** (Qwen3-30B-A3B na 3050: experts na RAM, gargalo PCIe): onde a predição é a alavanca. Tudo o que foi medido e o handoff de casa são deste regime. Meta: tok/s contra o cache nativo (H18).
+- **Regime B, "AirLLM"** (modelo ≫ RAM, ex. Kimi K3 em ~4 GB de VRAM: gargalo é o disco; 292 s/token hoje): onde o objetivo original do usuário está. A conta (H19) diz que o ganho dominante é **I/O em velocidade cheia**, e a predição é secundária. Meta: s/token e GB lidos por token.
+- **Falha minha:** o plano já dizia que o K3 era só "ilustração", mas eu conduzi o trabalho e o handoff só para o regime A sem deixar claro que o objetivo do usuário era o B. Corrigido aqui e na errata do plano.
+- **Reverter se:** a medição do SSD e do motor de streaming mostrarem que a predição pesa no regime B.
+
 ## D12. Fluxo de repositório
 - Trabalho na branch `moe-predictive`, **nunca** direto na `master`; commits pequenos por assunto; os fixes de MinGW num commit isolado e descartável; sem push forçado; arquivos de dados exatos marcados `-text`.
 - Push só com autorização do usuário (dada em 2026-12-15 para esta branch).

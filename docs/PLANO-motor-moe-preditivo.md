@@ -117,6 +117,8 @@ Jev/Julia são *decision models* / “System One”: estado (texto/JSON) + pergu
 
 - **Degrau 1 é “grátis”** (~37×) — só engenharia de I/O, sem prever nada.
 - **Degrau 2 é o projeto:** router lens (~83% [17]) diz **quais** experts; o **cache** segura os quentes; o **prefetch** esconde a leitura dos frios; a **confiança** evita stall.
+> **ERRATA (2026-12-15), depois de recalcular com o config oficial do Kimi K3 (93 camadas, 896 experts, 16 ativos, expert ≈ 17,5 MB em MXFP4):** as linhas 2a–2c desta escada (cache com 50/90/99% de hit) **não se sustentam para o K3**. Um cache de 16 GB (VRAM+RAM) guarda ~911 dos 82.432 experts roteados (1,1%; ~10 por camada, contra 16 exigidos por token), e ~29,5 GB por token (atenção, experts compartilhados) nem são roteados, então não se prevê nem se evita lê-los. O 99% do FATE vale para a classe que cabe. Para o K3, o piso realista é o **degrau 1** (leitura do disco em velocidade cheia: ~7,9 s/token a 7 GB/s, estimativa; 292 s hoje é 0,19 GB/s). Detalhes em `airllm-integration/HYPOTHESES.md` (H19, H20).
+
 - **Condicionante:** cache só cura se o **hot-set de reuso couber** em VRAM+RAM. 30B-A3B (working set ~1,4 GB) cabe → cura completa. Gigantes (55 GB ativos/token) → cura parcial, preso na banda do SSD.
 
 **O piso de VRAM (não é o peso — é o runtime).** Num MoE esparsos com streaming, a camada ativa é minúscula (Qwen3-30B-A3B: top-8 experts + atenção ≈ **31 MB @Q4**). Mas o piso practical de VRAM é dado por **contexto CUDA (~250 MB) + KV cache** (50 MB @ctx 512, cresce com o contexto) + activations → **~350 MB–1 GB**. “128 MB de VRAM” não segura nem o runtime.

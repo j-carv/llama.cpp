@@ -26,6 +26,8 @@ Rótulos: **SUSTENTADA** (medido/simulado, no escopo indicado), **REFUTADA** (me
 | H16 | Evicção ciente da predição (não despejar o que o lens aponta) reduz stalls sobre LRU | **ABERTA** (ideia; testável no simulador) |
 | H17 | Com modelo > RAM, o prefetch tem de ser em 2 níveis (disco→RAM longe, RAM→VRAM perto) | **ABERTA** (argumentada; só se mede em casa) |
 | H18 | A métrica certa é tok/s contra o cache nativo, não "≥ 80% de hit" | **ABERTA** (decidida pelo T1 do handoff) |
+| H19 | No regime gigante (AirLLM: modelo ≫ RAM, ex. Kimi K3), o ganho dominante vem de ler o disco em velocidade cheia, não da predição | **ARGUMENTADA** (contas; nada medido) |
+| H20 | Alavancas do regime gigante: motor de streaming de I/O, parte não roteada residente, verificação de vários tokens, descarte de experts pelo peso do router | **ABERTAS** |
 
 ---
 
@@ -138,6 +140,36 @@ O alvo tem 128 experts/camada (vs 64): o acaso em top-8 cai de 12,5% para 6,25%,
 **H17. Dois níveis de memória.** O Qwen3-30B-A3B Q4_K_M (18,56 GB) não cabe nos 16 GB de RAM: parte dos misses vem do **disco**, bem mais lento que a RAM. O simulador tem um nível de cache só. Lens a distâncias maiores (menos preciso, mas com mais tempo) serviria o nível disco→RAM, e o lens curto o nível RAM→VRAM. A `docs/moe-cache.md` já tem I/O direto para o caso modelo > RAM, mas **sem predição**. Só se mede em casa.
 
 **H18. A métrica.** "≥ 80% de hit" não é velocidade: um miss custa ~(bytes do expert)/(banda), e hit rate depende do tamanho do cache. O FATE reporta 99,5% de hit na classe de hardware que quase comporta o modelo [fonte 25; não reproduzido]. O critério que importa ao usuário é **tok/s** com o mesmo hardware, contra o cache nativo reativo; o hit serve de diagnóstico. **Muda o status:** T1 do handoff (hit rate e tok/s do cache nativo no Qwen3).
+
+## H19–H20: o regime gigante (a motivação original: AirLLM roda o Kimi K3 em ~4 GB de VRAM a 292 s/token)
+
+**Por que isto está separado:** tudo o que medi (OLMoE em CPU) e o teste de casa (Qwen3-30B-A3B na 3050) são do regime "o modelo quase cabe": os experts estão na RAM e o gargalo é o PCIe. O AirLLM está noutro regime: o modelo é **muito maior que a RAM** e o gargalo é o **disco**. O plano já tratava o K3 só como ilustração ("a classe usável é 30B-A3B", §3.6 e §4.4); o objetivo do usuário é acelerar justamente o regime do AirLLM. **Os testes atuais medem só o regime do 30B.**
+
+**H19. Contas (config oficial do K3 em HF `moonshotai/Kimi-K3` e arXiv 2607.24653; bits e divisão são minha suposição; NADA foi medido):**
+
+| Item | Valor |
+|---|---|
+| Camadas / experts roteados por camada / ativos por token | 93 (1 densa + 92 MoE) / 896 / 16 (+ 2 compartilhados) |
+| Um expert (3 matrizes 3584×3072, MXFP4 a 4,25 bpw) | 33,0 M parâmetros ≈ **17,5 MB** |
+| Experts roteados no modelo | 82.432 ≈ 1,45 TB (confere com o checkpoint de ~1,5 TB) |
+| Lidos por token: experts roteados ativos | 92 × 16 × 17,5 MB ≈ **25,8 GB** |
+| Lidos por token: o resto ativo (atenção, compartilhados, projeções) | 104,2 B − 48,6 B = 55,6 B params ≈ **29,5 GB** (não roteado: não se prevê nem se evita) |
+| Total por token | ≈ 55 GB (o plano já dizia ~55 GB) |
+| Tempo só de leitura a 0,19 / 3 / 7 GB/s | 291 s / 18 s / 7,9 s |
+
+- **292 s/token é 0,19 GB/s** (55 GB ÷ 292 s; é conta do plano, não medição independente). O ganho de ~37× do "degrau 1" vem de ler a 7 GB/s: engenharia de I/O, **sem prever nada**.
+- **Predição não reduz bytes.** Ela só esconde latência, e aqui o compute (~208 GFLOP por token; centésimos de segundo) é desprezível frente a ~8 s de I/O; então o que há para esconder é pouco (limite superior = compute ÷ I/O; compute **não medido**). E um palpite errado **gasta banda de disco**, que é o recurso escasso: nesse regime o prefetch pode piorar.
+- **Cache não resolve:** 16 GB guardam 911 dos 82.432 experts roteados (1,1%), ~10 por camada contra 16 exigidos por token. Por isso as linhas 2a–2c da escada do plano para o K3 estão erradas (errata no plano). A localidade temporal do OLMoE (token anterior cobre ~0,41–0,47) **não** pode ser extrapolada para 896 experts sem medir.
+- **Existe suporte no fork:** `src/models/kimi-k3.cpp` e `kimi-k31.cpp` (`LLM_ARCH_KIMI_K3`, `KIMI_K31`). Não testei se carregam nem se existe um GGUF do K3. **O checkpoint tem ~1,5 TB: é preciso espaço em disco para testar** (e há degraus intermediários, MoE de dezenas a ~100+ GB, com o mesmo regime).
+- **Muda o status:** medir a leitura real do SSD com leituras de ~17 MB em paralelo (o teto de tudo isto); implementar o motor de streaming e medir s/token num MoE ≫ RAM.
+
+**H20. Alavancas do regime gigante, em ordem do que a conta sugere (tudo ABERTO, nada testado):**
+1. **Motor de streaming de I/O** (C++, leitura direta e paralela só dos experts ativos, memória pinned para o upload, sobreposto à GPU): ~37× na conta acima. É o que o AirLLM não faz. O `moe-cache` do fork já tem I/O direto para modelo > RAM (`docs/moe-cache.md`), mas sem predição e sem medição para este caso.
+2. **Parte não roteada residente:** os ~29,5 GB por token de atenção/compartilhados cabem melhor com mais RAM; cada GB residente sai da conta do disco.
+3. **Verificar vários tokens por leitura** (decodificação especulativa / MTP): amortiza os ~29,5 GB não roteados; os experts roteados quase não se amortizam (a união esperada de 8 tokens × 16 de 896 é ≈ 120 experts contra 128 separados, se o roteamento for ~uniforme; cálculo, não medição). Ganho ≤ ~2× na conta; aceitação do rascunho não medida.
+4. **Descartar experts de menor peso do router** (por exemplo, usar 12 de 16 quando a confiança for alta): corta bytes, mas **muda a saída do modelo** (perda de qualidade a medir).
+5. **Hardware:** SSD mais rápido ou 2 em paralelo; mais RAM.
+6. **Predição (o que construí):** secundária neste regime; seu valor principal é o regime do 30B (PCIe/RAM), e como ferramenta para decidir *o que não ler*.
 
 **Alavancas fora da predição (já existem no repositório; medir no T1):** `--moe-cache-cpu-share` (a CPU computa parte dos misses em vez de esperar o upload) e experts em memória pinned (`-lm none`/`mlock`) para o upload em velocidade cheia (`docs/moe-cache.md`).
 

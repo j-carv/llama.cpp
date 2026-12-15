@@ -4,6 +4,7 @@ Do notebook de dev para a máquina de casa. **Tudo o que eu medi até aqui foi e
 
 - Branch: `moe-predictive` em `https://github.com/j-carv/llama.cpp.git` (clone raso basta: `--depth 1`).
 - Registro completo do projeto: [`airllm-integration/README.md`](airllm-integration/README.md). Hipóteses: `airllm-integration/HYPOTHESES.md`.
+- **Âmbito:** este roteiro testa o regime "o modelo quase cabe" (Qwen3-30B-A3B: experts na RAM, gargalo PCIe). O objetivo original, **acelerar o regime do AirLLM** (modelo ≫ RAM, ex. Kimi K3 a 292 s/token, gargalo no disco), é outro e tem as suas contas em `airllm-integration/HYPOTHESES.md` (H19, H20): lá o teto é a leitura do SSD. O passo opcional **T5** (fim do §6) mede esse teto.
 - Legenda dos passos: ✅ = **verificado no notebook de dev** (o mesmo comando rodou lá); ⚠️ = **NÃO testado** (precisa de GPU/CUDA, que o dev não tem). Se um ⚠️ falhar, a falha é informação: me mande a saída, não force.
 
 ---
@@ -130,6 +131,15 @@ python -I -X utf8 C:/dev/llama/scripts/moe-cache-tune.py --out $R/tune -- \
 ```
 
 Ele roda 6 configurações (**vários minutos**, o modelo é carregado a cada uma; não medi) e imprime, entre outras coisas, `machine: uploads X GiB/s, CPU Y GiB/s, ...` e a tabela `cache MiB | share | t/s | hits`. **Guarde o arquivo inteiro:** os GiB/s são o que me permite converter as minhas contagens em tempo (H9). O script é do upstream e **não sei se roda direto no Windows** (`python3` na doc); se falhar, me mande o erro e fique com os resultados manuais do bloco B/C.
+
+**T5 (opcional, mas é o teto do regime AirLLM): velocidade real de leitura do SSD com leituras grandes e paralelas** ⚠️. Um expert do Kimi K3 tem ~17,5 MB (conta, ver H19), então o teste certo é leitura **aleatória de ~16 MB, sem cache do sistema, com várias leituras em paralelo**. Use o **DiskSpd** (ferramenta da Microsoft; **não está instalado no dev e os flags abaixo são de memória, não testados**) ou o CrystalDiskMark com bloco de 16 MiB:
+
+```bat
+diskspd.exe -c8G -b16M -r -Sh -d30 -t1 -o1  C:\dev\models\teste.dat
+diskspd.exe -c8G -b16M -r -Sh -d30 -t1 -o16 C:\dev\models\teste.dat
+```
+
+Anote os MB/s (ou GB/s) com 1 e com 16 leituras em paralelo e o modelo do SSD. Esse número, dividido pelos ~55 GB por token do K3, dá o tempo mínimo por token naquele disco (H19). Apague o `teste.dat` depois.
 
 ---
 
