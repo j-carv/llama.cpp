@@ -1,0 +1,3 @@
+# The corpora must stay byte-exact: their tokenization (and therefore the captured routing) depends on the line endings.
+# The EN corpus has CRLF (it was built from files checked out on Windows); git would otherwise normalize it to LF.
+data/*/corpus.txt -text
