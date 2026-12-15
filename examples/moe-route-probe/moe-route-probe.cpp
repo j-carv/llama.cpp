@@ -8,12 +8,15 @@
 //   ffn_norm        f32 [n_embd]         input of the router of the layer
 //   ffn_inp         f32 [n_embd]         residual stream after the attention of the layer
 //   l_out           f32 [n_embd]         residual stream after the layer
+//   attn_norm       f32 [n_embd]         input of the attention of the layer; NOT captured by default (see PROBE_KINDS).
+//                                        At layer 0 it is rmsnorm(token embedding) * g, which validates an offline embedding.
 //
 // plus <out>/tokens.bin (i32) and <out>/meta.txt (key=value).
 // The offline analysis (router lens, temporal baselines) is scripts/moe_route_analysis.py.
 //
 //   PROBE_OUT         output directory (default: moe_probe_out)
 //   PROBE_MAX_TOKENS  limit of the tokens fed to the model (default: 4096)
+//   PROBE_KINDS       comma-separated kinds to capture (default: ffn_moe_topk,ffn_moe_logits,ffn_norm,ffn_inp,l_out)
 //
 //   llama-moe-route-probe -m model.gguf -f text.txt -t 6
 
@@ -30,16 +33,22 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <iterator>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
 namespace {
 
-const char * const kinds[] = { "ffn_moe_topk", "ffn_moe_logits", "ffn_norm", "ffn_inp", "l_out" };
+const char * const kinds[] = { "ffn_moe_topk", "ffn_moe_logits", "ffn_norm", "ffn_inp", "l_out", "attn_norm" };
+
+// captured when PROBE_KINDS is not set (attn_norm only on request: it is one more hidden state per layer)
+const char * const default_kinds[] = { "ffn_moe_topk", "ffn_moe_logits", "ffn_norm", "ffn_inp", "l_out" };
 
 struct capture {
     std::string dir;
+    std::set<std::string> enabled;          // the kinds to capture
     std::map<std::string, FILE *>  files;   // "kind-il" -> file
     std::map<std::string, int64_t> rows;    // "kind-il" -> rows written
     std::map<std::string, int64_t> width;   // "kind-il" -> elements per row
@@ -74,7 +83,7 @@ bool capture_cb(struct ggml_tensor * t, bool ask, void * user_data) {
 
     std::string kind;
     int il = -1;
-    if (!parse_name(t->name, kind, il)) {
+    if (!parse_name(t->name, kind, il) || c->enabled.count(kind) == 0) {
         return !ask; // do not ask for the data of the others, so the graph is not split around them
     }
     if (ask) {
@@ -146,6 +155,25 @@ int main(int argc, char ** argv) {
     capture cap;
     cap.dir = getenv("PROBE_OUT") != nullptr ? getenv("PROBE_OUT") : "moe_probe_out";
     const size_t max_tokens = getenv("PROBE_MAX_TOKENS") != nullptr ? (size_t) atoll(getenv("PROBE_MAX_TOKENS")) : 4096;
+
+    if (const char * env = getenv("PROBE_KINDS"); env != nullptr && *env != '\0') {
+        std::string s = env;
+        for (size_t pos = 0; pos <= s.size();) {
+            const size_t end = std::min(s.find(',', pos), s.size());
+            cap.enabled.insert(s.substr(pos, end - pos));
+            pos = end + 1;
+        }
+        for (const std::string & k : cap.enabled) {
+            if (std::find(std::begin(kinds), std::end(kinds), k) == std::end(kinds)) {
+                LOG_ERR("%s: unknown kind '%s' in PROBE_KINDS\n", __func__, k.c_str());
+                return 1;
+            }
+        }
+    } else {
+        for (const char * k : default_kinds) {
+            cap.enabled.insert(k);
+        }
+    }
 
     std::error_code ec;
     std::filesystem::create_directories(cap.dir, ec);
@@ -257,7 +285,9 @@ int main(int argc, char ** argv) {
     LOG_INF("\n%s: %d tokens, n_embd = %lld, n_expert = %lld, n_expert_used = %lld, %zu MoE layers\n", __func__,
             n_tokens, (long long) cap.n_embd, (long long) cap.n_expert, (long long) cap.n_used, moe_layers.size());
     for (const char * k : kinds) {
-        LOG_INF("%s:   %-15s %d layers\n", __func__, k, layers_per_kind[k]);
+        if (cap.enabled.count(k)) {
+            LOG_INF("%s:   %-15s %d layers\n", __func__, k, layers_per_kind[k]);
+        }
     }
     LOG_INF("%s: written to %s%s\n", __func__, cap.dir.c_str(), bad ? " WITH ERRORS" : "");
 

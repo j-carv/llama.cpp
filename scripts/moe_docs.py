@@ -24,7 +24,7 @@ import sys
 
 import numpy as np
 
-JSONS = ("analysis.json", "cache_sim.json", "policy_sim.json")
+JSONS = ("analysis.json", "cache_sim.json", "policy_sim.json", "cold_start.json", "adapter.json")
 
 
 def read_meta(path):
@@ -219,6 +219,46 @@ def cmd_report(args):
                 w("")
                 w("</details>")
                 w("")
+
+    # ---- 7. cold start
+    w("## 7. Cold start: router das primeiras camadas aplicado ao embedding do token")
+    w("")
+    w("Cobertura dos n_expert_used experts reais. `emb` = router da camada t sobre `rmsnorm(embedding)·g[t]` (zero-shot); `prev` = proxy C a partir de `l_out[t-1]` (d=1). "
+      "`hist` **NÃO é zero-shot** (usa o histórico de ativação do fluxo): experts que o mesmo token usou da última vez nessa camada; `visto` = fração de tokens cujo id já apareceu antes; "
+      "`cov(visto)` = cobertura nesses; `cov(todos)` = contando 0 onde não há histórico; `mix` = `hist` onde há, senão `emb` top-K. O embedding offline foi validado contra o `attn_norm-0` gravado (`data/embedding-check.txt`).")
+    w("")
+    for n, c in each("cold_start.json"):
+        w(f"### 7.{n} (1ª ocorrência do token no fluxo: {100 * c['first_occurrence_fraction']:.1f}% dos tokens pontuados; acaso em @8 = {c['n_expert_used'] / c['n_expert']:.3f})")
+        w("")
+        rows = []
+        for t, v in c["layers"].items():
+            rows.append([t, f3(v["emb"]["@8"]), f3(v["emb"]["@12"]), f3(v["emb"]["@16"]), f3(v["prev_d1_C@K"]), f"{100 * v['hist_available']:.1f}%",
+                         f3(v["hist_cov_when_seen"]), f3(v["hist_cov_all_unavailable_as_0"]), f3(v["mix_hist_else_emb"]),
+                         f3(v["emb_first_occurrence@K"]), f3(v["emb_seen@K"])])
+        w(table(["camada", "emb@8", "emb@12", "emb@16", "prev d=1 @8", "hist: visto", "hist cov(visto)", "hist cov(todos)", "mix", "emb@8 1ª ocorrência", "emb@8 já visto"], rows))
+        w("")
+
+    # ---- 8. online adapter
+    w("## 8. Adapter online do lens (H3)")
+    w("")
+    w("Proxy C de ℓ para ℓ+d. `raw` = lens congelado; `bias` = offset por expert (média de logit real − lens na janela de treino: prior de popularidade do fluxo); "
+      "`ridge` = correção `S0 + X·Δ` por regressão ridge (forma dual; força escolhida por hold-out **dentro** da janela). Treino = `T` tokens pontuados a partir do início; teste = tokens ≥ `test_from`, os mesmos para todo método. "
+      "Usa o histórico **deste** fluxo, logo **não é** zero-history (ver DECISIONS D9).")
+    w("")
+    for n, a in each("adapter.json"):
+        w(f"### 8.{n} (teste: tokens {a['test_from']}..{a['n_tokens'] - 1})")
+        w("")
+        rows = []
+        for d, byT in a["results"].items():
+            for T, v in byT.items():
+                rows.append([d, T, v["pairs"], f3(v["raw@8"]), f3(v["bias@8"]), f3(v["ridge@8"]), f"{v['ridge@8'] - v['raw@8']:+.3f}",
+                             f3(v["raw@12"]), f3(v["bias@12"]), f3(v["ridge@12"]), v["ridge_scale_mode"]])
+        w(table(["d", "T", "pares", "raw@8", "bias@8", "ridge@8", "ridge−raw @8", "raw@12", "bias@12", "ridge@12", "força do ridge (moda)"], rows))
+        w("")
+        w("Por camada de origem, d=2, maior janela (raw@8 → ridge@8):")
+        w("")
+        w(table(["ℓ", "raw@8", "ridge@8", "ganho"], [[r["layer"], f3(r["raw@8"]), f3(r["ridge@8"]), f"{r['ridge@8'] - r['raw@8']:+.3f}"] for r in a["by_layer_d2_largest_window"]]))
+        w("")
 
     with open(args.out, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(out) + "\n")
