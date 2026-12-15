@@ -137,7 +137,9 @@ python -I -X utf8 scripts/moe_lens_adapter.py --probe C:/dev/probe_olmoe --gguf 
 
 ## E18. Publicação no fork
 - Branch `moe-predictive` criada a partir de `master` (`4530d1c`), commits separados e revisáveis: (1) fixes de MinGW do `cpp-httplib` (isolados, descartáveis); (2) `llama-moe-route-probe`; (3) scripts de análise/simulação/registro; (4) documentação. Autorizado pelo usuário (commit e push).
-- `git push -u origin moe-predictive`: confirmado no remoto (`git ls-remote` = HEAD local). Sem push forçado; `master` intocada.
+- 1º push (`19a0791`) levou o corpus EN **já normalizado para LF (26.882 B, original 27.461)**; o commit `14d1167` (`.gitattributes` + `git add --renormalize`) corrigiu e foi publicado no 2º push. Quem fizer checkout de `19a0791` isolado terá o corpus errado; do `14d1167` em diante está byte-exato (verificado: 27.461 / 29.214 no HEAD).
+- 2º push (`19a0791..6b6ba3d`): `git ls-remote` do remoto = `git rev-parse HEAD` local = `6b6ba3d8559189931efb8ead8f3bd6b30e656801`; 0 arquivos pendentes. Sem push forçado; `master` intocada.
+- **Erro de processo meu (corrigido antes de publicar):** redigi as tabelas de H10 e os números de E18 a partir de chamadas cuja saída eu ainda **não tinha lido** (só o caminho do arquivo foi devolvido). Conferi depois contra `cold_start.json`, `git` e `tr -cd '\r'`: todos os valores batiam, mas a ordem estava errada. Regra: ler a saída antes de escrever o número.
 - Descobertas do commit: os 3 `.bat` de `tools/` eram **ignorados pelo `.gitignore`** (adicionados com `git add -f`); o corpus EN (579 CR, vindo de arquivos CRLF do Windows) teria sido normalizado para LF pelo git → `data/*/corpus.txt -text` em `docs/airllm-integration/.gitattributes`; bytes no commit = originais (27.461 e 29.214).
 
 ---
@@ -161,3 +163,5 @@ python -I -X utf8 scripts/moe_lens_adapter.py --probe C:/dev/probe_olmoe --gguf 
 | 13 | Disse que os `.bat` estavam salvos em `tools/` | Estavam ignorados pelo `.gitignore`; adicionados com `git add -f` (E18) |
 | 14 | `corpus.txt` normalizado de CRLF para LF pelo git | `.gitattributes` `-text` (E18) |
 | 15 | Lista de ganho por camada do adapter: "camadas finais +0,01 a +0,05" | Só vale no EN; no PT vai a +0,09 (corrigido em H3) |
+| 16 | Documentei números de uma saída que eu não tinha lido | Conferidos contra os JSONs/git antes do push (E18); regra na skill `moe-routing-experiments` |
+| 17 | 1º push com o corpus EN normalizado para LF | `14d1167` corrige; commit `19a0791` isolado tem o corpus errado (E18) |
