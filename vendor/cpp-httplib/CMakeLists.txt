@@ -37,6 +37,16 @@ target_compile_definitions(${TARGET} PRIVATE
     CPPHTTPLIB_TCP_NODELAY=1
 )
 
+# MinGW's Windows headers do not declare the Win8+ "FromApp" file APIs used by
+# mmap::open (CreateFile2 / CreateFileMappingFromApp / MapViewOfFileFromApp)
+# unless _WIN32_WINNT is raised. MSVC already targets a recent SDK, so this is
+# only needed for the MinGW (WIN32 AND NOT MSVC) toolchain.
+if (WIN32 AND NOT MSVC)
+    # PUBLIC so the define also propagates to consumers that include httplib.h
+    # (llama-common, llama-server, tests): the header rejects _WIN32_WINNT < 0x0A00.
+    target_compile_definitions(${TARGET} PUBLIC _WIN32_WINNT=0x0A00)
+endif()
+
 set(OPENSSL_NO_ASM ON CACHE BOOL "Disable OpenSSL ASM code when building BoringSSL or LibreSSL")
 
 if (LLAMA_BUILD_BORINGSSL)

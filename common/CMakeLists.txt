@@ -153,7 +153,9 @@ if (BUILD_SHARED_LIBS)
 endif()
 
 target_link_libraries(${TARGET} PUBLIC  llama-common-base)
-target_link_libraries(${TARGET} PRIVATE cpp-httplib)
+# PUBLIC so cpp-httplib's _WIN32_WINNT=0x0A00 requirement (MinGW) propagates to
+# consumers that include httplib.h through llama-common (e.g. server-context).
+target_link_libraries(${TARGET} PUBLIC cpp-httplib)
 
 if (LLAMA_LLGUIDANCE)
     include(ExternalProject)
