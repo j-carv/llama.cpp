@@ -1,0 +1,40 @@
+
+
+Loading model... 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b1-fe297be
+model      : /workspace/models/Qwen3-30B-A3B-Q6_K.gguf
+ftype      : Q6_K
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Explain, step by step, how a hash table handles collisions.
+
+[Start thinking]
+
+Okay, so I need to explain how a hash table handles collisions step by step. Let me start by recalling what a hash table is. A hash table is a data structure that maps keys to values using a hash function. The hash function converts the key into an index, which is used to store the value in an array. But sometimes, different keys can hash to the same index, which is called a collision. So the question is, how does the hash table deal with that?
+
+First, I remember there are different methods for handling collisions. The two main ones are separate chaining and open addressing. Maybe I should explain both? But the user might just want a general explanation. Let me check the question again: "Explain, step by step, how a hash table handles collisions." So maybe I should cover the common methods.
+
+Let me start with separate chaining. In this method, each bucket in the hash table is a linked list (or another data structure) that holds all the elements that hash to that index. So when a collision occurs, the new element is added to the linked list at that index. The steps would be: 1. Compute the hash of the key. 2. Check if the index is occupied. 3. If
+
+[ Prompt: 46.3 t/s | Generation: 27.7 t/s ]
+
+
+Exiting...
