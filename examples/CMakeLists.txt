@@ -19,6 +19,7 @@ else()
     add_subdirectory(embedding)
     add_subdirectory(eval-callback)
     add_subdirectory(moe-route-probe)
+    add_subdirectory(moe-io-bench)
 
     add_subdirectory(gguf-hash)
     add_subdirectory(gguf)
