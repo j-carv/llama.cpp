@@ -1,0 +1,66 @@
+# gguf_remote_bytes  repo=unsloth/Kimi-K3-GGUF  --subdir UD-IQ1_S
+# MEASURED = from the real GGUF headers (HTTP Range); ARGUMENTED = expectation over experts / disk speed. GB = 1e9 bytes.
+
+== metadata (part 1) MEASURED ==
+general.architecture = kimi-k3 | general.name = Kimi-K3
+expert_count = 896  | expert_used_count = 16  | block_count = 93 | leading_dense_block_count = 1
+parts = 14 | tensors = 2573 | files total = 594040923616 bytes (594.041 GB) | tensor bytes = 594033825152 (594.034 GB) | headers+padding = 7098464 bytes
+MoE layers (distinct blk.N with routed tensors) = 92 (first 1, last 92)  [NOT uniform bytes per layer]
+
+== GATE (per part, exact) ==
+part file                                                       API size    hdr+tensors  tens  result
+1    Kimi-K3-UD-IQ1_S-00001-of-00014.gguf                        6934144        6934144     0  OK
+2    Kimi-K3-UD-IQ1_S-00002-of-00014.gguf                    47094999008    47094999008   225  OK
+3    Kimi-K3-UD-IQ1_S-00003-of-00014.gguf                    49220694048    49220694048   213  OK
+4    Kimi-K3-UD-IQ1_S-00004-of-00014.gguf                    48208733792    48208733792   214  OK
+5    Kimi-K3-UD-IQ1_S-00005-of-00014.gguf                    48276643808    48276643808   220  OK
+6    Kimi-K3-UD-IQ1_S-00006-of-00014.gguf                    48006508320    48006508320   198  OK
+7    Kimi-K3-UD-IQ1_S-00007-of-00014.gguf                    48208733792    48208733792   214  OK
+8    Kimi-K3-UD-IQ1_S-00008-of-00014.gguf                    50742894560    50742894560   220  OK
+9    Kimi-K3-UD-IQ1_S-00009-of-00014.gguf                    51608874592    51608874592   203  OK
+10   Kimi-K3-UD-IQ1_S-00010-of-00014.gguf                    49441859168    49441859168   214  OK
+11   Kimi-K3-UD-IQ1_S-00011-of-00014.gguf                    51976019936    51976019936   220  OK
+12   Kimi-K3-UD-IQ1_S-00012-of-00014.gguf                    48526061152    48526061152   203  OK
+13   Kimi-K3-UD-IQ1_S-00013-of-00014.gguf                    48728286656    48728286656   219  OK
+14   Kimi-K3-UD-IQ1_S-00014-of-00014.gguf                     3993680640     3993680640    10  OK
+GATE PASSED: 14/14 parts exact (tolerance 0 bytes); offsets contiguous+aligned; split.count/tensors.count/duplicates/Content-Range checked
+
+== bytes per group x quantization type (MEASURED) ==
+group                 bytes        GB  types: bytes (tensors, %)
+routed         545349697536   545.350  IQ1_S: 489396633600 (254, 89.7%); IQ2_XXS: 55953063936 (22, 10.3%)
+token_embd        963379200     0.963  Q6_K: 963379200 (1, 100.0%)
+output            963379200     0.963  Q6_K: 963379200 (1, 100.0%)
+shexp            9970974720     9.971  Q6_K: 9970974720 (276, 100.0%)
+router           6242740224     6.243  Q6_K: 3877601280 (184, 62.1%); F32: 2365138944 (276, 37.9%)
+norms               5593600     0.006  F32: 5593600 (304, 100.0%)
+attn            29939274624    29.939  Q6_K: 29426826240 (558, 98.3%); Q8_0: 275742720 (93, 0.9%); F32: 236705664 (507, 0.8%)
+other             598786048     0.599  Q6_K: 596090880 (3, 99.5%); F32: 2695168 (94, 0.5%)
+TOTAL          594033825152   594.034
+
+== split ==
+routed (ffn_*_exps)                  :   545349697536 bytes =   545.350 GB
+not routed WITH token_embd            :    48684127616 bytes =    48.684 GB
+not routed WITHOUT token_embd (used)  :    47720748416 bytes =    47.721 GB   (token_embd = 963379200 bytes = 0.963 GB)
+  why without: token_embd is a gather, 1 row (ne0 elements) per token, not the whole tensor; the LM head (output.weight) is a matmul and IS read whole.
+routed per MoE layer (mean)           :     5927714104 bytes =     5.928 GB (mean only)
+bytes per expert (per layer, mean)    :        6615752 bytes =     6.616 MB  [= routed / (MoE layers x expert_count)]
+bytes per token, routed (ARGUMENTED)  :     9738387456 bytes =     9.738 GB  [= routed x 16/896 = 1.7857%]
+
+== bytes per decoded token ==
+  routed experts   (ARGUMENTED expectation) :     9.738 GB
+  not routed       (MEASURED, no embedding) :    47.721 GB   (read in EVERY token)
+  TOTAL per token                           :    57.459 GB   (16.9% routed)
+  model size on disk                        :   594.041 GB   -> a token reads 9.67% of it
+  read-only time per token (ARGUMENTED: ignores compute, disk at a constant speed; routed experts as one block):
+    1 GB/s :    57.46 s/token   (routed only:    9.74 s)
+    2 GB/s :    28.73 s/token   (routed only:    4.87 s)
+    3 GB/s :    19.15 s/token   (routed only:    3.25 s)
+    7 GB/s :     8.21 s/token   (routed only:    1.39 s)
+
+== how much of the not-routed (no embedding, 47.721 GB) fits in a budget (sum of tensors, MEASURED) ==
+   8 GB : does NOT fit  (16.8% of it, 39.721 GB stay on disk)
+  16 GB : does NOT fit  (33.5% of it, 31.721 GB stay on disk)
+  24 GB : does NOT fit  (50.3% of it, 23.721 GB stay on disk)
+
+limits: a real token reads exactly 16 experts per layer, WHICH changes per token; the expectation is exact only for equal-size experts per layer (uniform=False).
+traffic: headers only, 61460096 bytes downloaded in 15 Range requests (0.061 GB; parts: min 4194304, max 6934144 bytes) in 8 s

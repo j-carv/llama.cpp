@@ -1,0 +1,86 @@
+# gguf_remote_bytes  repo=unsloth/Kimi-K3-GGUF  --subdir UD-Q8_K_XL
+# MEASURED = from the real GGUF headers (HTTP Range); ARGUMENTED = expectation over experts / disk speed. GB = 1e9 bytes.
+
+== metadata (part 1) MEASURED ==
+general.architecture = kimi-k3 | general.name = Kimi-K3
+expert_count = 896  | expert_used_count = 16  | block_count = 93 | leading_dense_block_count = 1
+parts = 34 | tensors = 2573 | files total = 1561157884384 bytes (1561.158 GB) | tensor bytes = 1561150781824 (1561.151 GB) | headers+padding = 7102560 bytes
+MoE layers (distinct blk.N with routed tensors) = 92 (first 1, last 92)
+
+== GATE (per part, exact) ==
+part file                                                       API size    hdr+tensors  tens  result
+1    Kimi-K3-UD-Q8_K_XL-00001-of-00034.gguf                  46835693536    46835693536    81  OK
+2    Kimi-K3-UD-Q8_K_XL-00002-of-00034.gguf                  45344738656    45344738656    81  OK
+3    Kimi-K3-UD-Q8_K_XL-00003-of-00034.gguf                  45344738656    45344738656    81  OK
+4    Kimi-K3-UD-Q8_K_XL-00004-of-00034.gguf                  49944848960    49944848960    67  OK
+5    Kimi-K3-UD-Q8_K_XL-00005-of-00034.gguf                  45128189504    45128189504    75  OK
+6    Kimi-K3-UD-Q8_K_XL-00006-of-00034.gguf                  45344738752    45344738752    81  OK
+7    Kimi-K3-UD-Q8_K_XL-00007-of-00034.gguf                  45344738752    45344738752    81  OK
+8    Kimi-K3-UD-Q8_K_XL-00008-of-00034.gguf                  49944848992    49944848992    67  OK
+9    Kimi-K3-UD-Q8_K_XL-00009-of-00034.gguf                  45128189504    45128189504    75  OK
+10   Kimi-K3-UD-Q8_K_XL-00010-of-00034.gguf                  45344738752    45344738752    81  OK
+11   Kimi-K3-UD-Q8_K_XL-00011-of-00034.gguf                  45768143456    45768143456    86  OK
+12   Kimi-K3-UD-Q8_K_XL-00012-of-00034.gguf                  49880484416    49880484416    75  OK
+13   Kimi-K3-UD-Q8_K_XL-00013-of-00034.gguf                  44769149344    44769149344    62  OK
+14   Kimi-K3-UD-Q8_K_XL-00014-of-00034.gguf                  45768143456    45768143456    86  OK
+15   Kimi-K3-UD-Q8_K_XL-00015-of-00034.gguf                  45344738752    45344738752    81  OK
+16   Kimi-K3-UD-Q8_K_XL-00016-of-00034.gguf                  49880484416    49880484416    75  OK
+17   Kimi-K3-UD-Q8_K_XL-00017-of-00034.gguf                  45192554080    45192554080    67  OK
+18   Kimi-K3-UD-Q8_K_XL-00018-of-00034.gguf                  45344738752    45344738752    81  OK
+19   Kimi-K3-UD-Q8_K_XL-00019-of-00034.gguf                  45344738752    45344738752    81  OK
+20   Kimi-K3-UD-Q8_K_XL-00020-of-00034.gguf                  49944848992    49944848992    67  OK
+21   Kimi-K3-UD-Q8_K_XL-00021-of-00034.gguf                  45128189504    45128189504    75  OK
+22   Kimi-K3-UD-Q8_K_XL-00022-of-00034.gguf                  45344738752    45344738752    81  OK
+23   Kimi-K3-UD-Q8_K_XL-00023-of-00034.gguf                  45344738752    45344738752    81  OK
+24   Kimi-K3-UD-Q8_K_XL-00024-of-00034.gguf                  49944848992    49944848992    67  OK
+25   Kimi-K3-UD-Q8_K_XL-00025-of-00034.gguf                  45128189504    45128189504    75  OK
+26   Kimi-K3-UD-Q8_K_XL-00026-of-00034.gguf                  45344738752    45344738752    81  OK
+27   Kimi-K3-UD-Q8_K_XL-00027-of-00034.gguf                  45768143456    45768143456    86  OK
+28   Kimi-K3-UD-Q8_K_XL-00028-of-00034.gguf                  49880484416    49880484416    75  OK
+29   Kimi-K3-UD-Q8_K_XL-00029-of-00034.gguf                  44769149344    44769149344    62  OK
+30   Kimi-K3-UD-Q8_K_XL-00030-of-00034.gguf                  45768143456    45768143456    86  OK
+31   Kimi-K3-UD-Q8_K_XL-00031-of-00034.gguf                  45344738752    45344738752    81  OK
+32   Kimi-K3-UD-Q8_K_XL-00032-of-00034.gguf                  49880484416    49880484416    75  OK
+33   Kimi-K3-UD-Q8_K_XL-00033-of-00034.gguf                  45192554080    45192554080    67  OK
+34   Kimi-K3-UD-Q8_K_XL-00034-of-00034.gguf                  27375253728    27375253728    50  OK
+GATE PASSED: 34/34 parts exact (tolerance 0 bytes); offsets contiguous+aligned; split.count/tensors.count/duplicates/Content-Range checked
+
+== bytes per group x quantization type (MEASURED) ==
+group                 bytes        GB  types: bytes (tensors, %)
+routed        1446456066048  1446.456  MXFP4: 1446456066048 (276, 100.0%)
+token_embd       2348810240     2.349  BF16: 2348810240 (1, 100.0%)
+output           2348810240     2.349  BF16: 2348810240 (1, 100.0%)
+shexp           24310185984    24.310  BF16: 24310185984 (276, 100.0%)
+router          11819100160    11.819  BF16: 9453961216 (184, 80.0%); F32: 2365138944 (276, 20.0%)
+norms               5593600     0.006  F32: 5593600 (304, 100.0%)
+attn            72406194048    72.406  BF16: 72359411712 (720, 99.9%); F32: 46782336 (438, 0.1%)
+other            1456021504     1.456  BF16: 1453326336 (3, 99.8%); F32: 2695168 (94, 0.2%)
+TOTAL         1561150781824  1561.151
+
+== split ==
+routed (ffn_*_exps)                  :  1446456066048 bytes =  1446.456 GB
+not routed WITH token_embd            :   114694715776 bytes =   114.695 GB
+not routed WITHOUT token_embd (used)  :   112345905536 bytes =   112.346 GB   (token_embd = 2348810240 bytes = 2.349 GB)
+  why without: token_embd is a gather, 1 row (ne0 elements) per token, not the whole tensor; the LM head (output.weight) is a matmul and IS read whole.
+routed per MoE layer (mean)           :    15722348544 bytes =    15.722 GB
+bytes per expert (per layer, mean)    :       17547264 bytes =    17.547 MB  [= routed / (MoE layers x expert_count)]
+bytes per token, routed (ARGUMENTED)  :    25829572608 bytes =    25.830 GB  [= routed x 16/896 = 1.7857%]
+
+== bytes per decoded token ==
+  routed experts   (ARGUMENTED expectation) :    25.830 GB
+  not routed       (MEASURED, no embedding) :   112.346 GB   (read in EVERY token)
+  TOTAL per token                           :   138.175 GB   (18.7% routed)
+  model size on disk                        :  1561.158 GB   -> a token reads 8.85% of it
+  read-only time per token (ARGUMENTED: ignores compute, disk at a constant speed; routed experts as one block):
+    1 GB/s :   138.18 s/token   (routed only:   25.83 s)
+    2 GB/s :    69.09 s/token   (routed only:   12.91 s)
+    3 GB/s :    46.06 s/token   (routed only:    8.61 s)
+    7 GB/s :    19.74 s/token   (routed only:    3.69 s)
+
+== how much of the not-routed (no embedding, 112.346 GB) fits in a budget (sum of tensors, MEASURED) ==
+   8 GB : does NOT fit  (7.1% of it, 104.346 GB stay on disk)
+  16 GB : does NOT fit  (14.2% of it, 96.346 GB stay on disk)
+  24 GB : does NOT fit  (21.4% of it, 88.346 GB stay on disk)
+
+limits: a real token reads exactly 16 experts per layer, WHICH changes per token; the expectation is exact only for equal-size experts per layer (uniform=True).
+traffic: headers only, 146800640 bytes downloaded in 35 Range requests (0.147 GB; parts: min 4194304, max 8388608 bytes) in 18 s

@@ -1,0 +1,51 @@
+# gguf_remote_bytes  repo=Qwen/Qwen3-30B-A3B-GGUF  --file Qwen3-30B-A3B-Q4_K_M.gguf
+# MEASURED = from the real GGUF headers (HTTP Range); ARGUMENTED = expectation over experts / disk speed. GB = 1e9 bytes.
+
+== metadata (part 1) MEASURED ==
+general.architecture = qwen3moe | general.name = Qwen3 30B Gptq Fp16
+expert_count = 128  | expert_used_count = 8  | block_count = 48 | leading_dense_block_count = (absent)
+parts = 1 | tensors = 579 | files total = 18556685824 bytes (18.557 GB) | tensor bytes = 18550716416 (18.551 GB) | headers+padding = 5969408 bytes
+MoE layers (distinct blk.N with routed tensors) = 48 (first 0, last 47)  [NOT uniform bytes per layer]
+
+== GATE (per part, exact) ==
+part file                                                       API size    hdr+tensors  tens  result
+1    Qwen3-30B-A3B-Q4_K_M.gguf                               18556685824    18556685824   579  OK
+GATE PASSED: 1/1 parts exact (tolerance 0 bytes); offsets contiguous+aligned; split.count/tensors.count/duplicates/Content-Range checked
+
+== bytes per group x quantization type (MEASURED) ==
+group                 bytes        GB  types: bytes (tensors, %)
+routed          17553162240    17.553  Q4_K: 13589544960 (120, 77.4%); Q6_K: 3963617280 (24, 22.6%)
+token_embd        175030272     0.175  Q4_K: 175030272 (1, 100.0%)
+output            255252480     0.255  Q6_K: 255252480 (1, 100.0%)
+router             50331648     0.050  F32: 50331648 (48, 100.0%)
+norms                843776     0.001  F32: 843776 (193, 100.0%)
+attn              516096000     0.516  Q4_K: 495452160 (168, 96.0%); Q6_K: 20643840 (24, 4.0%)
+TOTAL           18550716416    18.551
+
+== split ==
+routed (ffn_*_exps)                  :    17553162240 bytes =    17.553 GB
+not routed WITH token_embd            :      997554176 bytes =     0.998 GB
+not routed WITHOUT token_embd (used)  :      822523904 bytes =     0.823 GB   (token_embd = 175030272 bytes = 0.175 GB)
+  why without: token_embd is a gather, 1 row (ne0 elements) per token, not the whole tensor; the LM head (output.weight) is a matmul and IS read whole.
+routed per MoE layer (mean)           :      365690880 bytes =     0.366 GB (mean only)
+bytes per expert (per layer, mean)    :        2856960 bytes =     2.857 MB  [= routed / (MoE layers x expert_count)]
+bytes per token, routed (ARGUMENTED)  :     1097072640 bytes =     1.097 GB  [= routed x 8/128 = 6.2500%]
+
+== bytes per decoded token ==
+  routed experts   (ARGUMENTED expectation) :     1.097 GB
+  not routed       (MEASURED, no embedding) :     0.823 GB   (read in EVERY token)
+  TOTAL per token                           :     1.920 GB   (57.2% routed)
+  model size on disk                        :    18.557 GB   -> a token reads 10.34% of it
+  read-only time per token (ARGUMENTED: ignores compute, disk at a constant speed; routed experts as one block):
+    1 GB/s :     1.92 s/token   (routed only:    1.10 s)
+    2 GB/s :     0.96 s/token   (routed only:    0.55 s)
+    3 GB/s :     0.64 s/token   (routed only:    0.37 s)
+    7 GB/s :     0.27 s/token   (routed only:    0.16 s)
+
+== how much of the not-routed (no embedding, 0.823 GB) fits in a budget (sum of tensors, MEASURED) ==
+   8 GB : fits ALL  (100.0% of it, 0.000 GB stay on disk)
+  16 GB : fits ALL  (100.0% of it, 0.000 GB stay on disk)
+  24 GB : fits ALL  (100.0% of it, 0.000 GB stay on disk)
+
+limits: a real token reads exactly 8 experts per layer, WHICH changes per token; the expectation is exact only for equal-size experts per layer (uniform=False).
+traffic: headers only, 8388608 bytes downloaded in 2 Range requests (0.008 GB; parts: min 8388608, max 8388608 bytes) in 4 s
