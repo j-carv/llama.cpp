@@ -1,0 +1,23 @@
+{
+  "tool": "moe-io-bench", "version": "1",
+  "label": "pilot A4000 Secure pod; Q8_K_XL 138.175 GB/token medido",
+  "timestamp_utc": "2026-12-16T01:48:32Z",
+  "direct_io": "direct-io: unbuffered(win)|O_DIRECT(linux)",
+  "system": {"os": "Ubuntu 22.04.5 LTS / Linux 6.8.0-155-generic", "cpu": "Intel(R) Xeon(R) Gold 6133 CPU @ 2.50GHz", "logical_threads": 80, "ram_total_bytes": 337714614272, "ram_free_bytes": 304897425408},
+  "file": {"path": "/workspace/iobench.bin", "volume": "/ (overlay, overlay)", "size_bytes": 8589934592, "volume_free_bytes": 23605575680, "volume_capacity_bytes": 32212254720, "created_by_run": true, "kept": false},
+  "params": {"seed": 42, "duration_s": 5, "warmup_s": 1, "alignment": 4096, "max_latency_samples_per_cell": 5000000, "bytes_per_token_gb": 138.175},
+  "verify": {"note": "32 blocks of 1048576 B, 0 mismatches", "blocks": 32, "mismatches": 0},
+  "warnings": ["direct I/O bypasses the OS cache, NOT the cache/SLC of the SSD itself; use a large test file (>= 8 GiB recommended)", "test file is smaller than 2x the total RAM"],
+  "results": [
+    {"mode": "random", "block_bytes": 1048576, "parallel": 1, "seconds": 5, "gb_per_s": 1.76979, "mib_per_s": 1687.8, "iops": 1687.8, "lat_p50_ms": 0.459, "lat_p99_ms": 6.19, "lat_max_ms": 15.2812, "reads": 8439, "bytes": 8848932864, "latency_samples": 8439, "s_per_token": 78.0744},
+    {"mode": "random", "block_bytes": 1048576, "parallel": 8, "seconds": 5, "gb_per_s": 1.82662, "mib_per_s": 1742, "iops": 1742, "lat_p50_ms": 4.151, "lat_p99_ms": 9.854, "lat_max_ms": 20.57, "reads": 8710, "bytes": 9133096960, "latency_samples": 8710, "s_per_token": 75.6452},
+    {"mode": "random", "block_bytes": 1048576, "parallel": 16, "seconds": 5, "gb_per_s": 2.20285, "mib_per_s": 2100.8, "iops": 2100.8, "lat_p50_ms": 7.153, "lat_p99_ms": 11.92, "lat_max_ms": 20.0774, "reads": 10504, "bytes": 11014242304, "latency_samples": 10504, "s_per_token": 62.7256},
+    {"mode": "random", "block_bytes": 3145728, "parallel": 1, "seconds": 5, "gb_per_s": 2.41781, "mib_per_s": 2305.8, "iops": 768.6, "lat_p50_ms": 1.235, "lat_p99_ms": 2.114, "lat_max_ms": 8.34087, "reads": 3843, "bytes": 12089032704, "latency_samples": 3843, "s_per_token": 57.1489},
+    {"mode": "random", "block_bytes": 3145728, "parallel": 8, "seconds": 5, "gb_per_s": 3.03374, "mib_per_s": 2893.2, "iops": 964.4, "lat_p50_ms": 8.187, "lat_p99_ms": 11.942, "lat_max_ms": 13.9868, "reads": 4822, "bytes": 15168700416, "latency_samples": 4822, "s_per_token": 45.5461},
+    {"mode": "random", "block_bytes": 3145728, "parallel": 16, "seconds": 5, "gb_per_s": 3.05639, "mib_per_s": 2914.8, "iops": 971.6, "lat_p50_ms": 16.227, "lat_p99_ms": 27.217, "lat_max_ms": 31.6436, "reads": 4858, "bytes": 15281946624, "latency_samples": 4858, "s_per_token": 45.2086},
+    {"mode": "random", "block_bytes": 16777216, "parallel": 1, "seconds": 5, "gb_per_s": 2.75817, "mib_per_s": 2630.4, "iops": 164.4, "lat_p50_ms": 6.054, "lat_p99_ms": 6.587, "lat_max_ms": 7.24965, "reads": 822, "bytes": 13790871552, "latency_samples": 822, "s_per_token": 50.0965},
+    {"mode": "random", "block_bytes": 16777216, "parallel": 8, "seconds": 5, "gb_per_s": 3.03668, "mib_per_s": 2896, "iops": 181, "lat_p50_ms": 42.15, "lat_p99_ms": 71.339, "lat_max_ms": 85.9647, "reads": 905, "bytes": 15183380480, "latency_samples": 905, "s_per_token": 45.5021},
+    {"mode": "random", "block_bytes": 16777216, "parallel": 16, "seconds": 5, "gb_per_s": 3.0803, "mib_per_s": 2937.6, "iops": 183.6, "lat_p50_ms": 73.049, "lat_p99_ms": 197.039, "lat_max_ms": 218.637, "reads": 918, "bytes": 15401484288, "latency_samples": 918, "s_per_token": 44.8577},
+    {"mode": "sequential", "block_bytes": 16777216, "parallel": 1, "seconds": 5, "gb_per_s": 2.86219, "mib_per_s": 2729.6, "iops": 170.6, "lat_p50_ms": 5.778, "lat_p99_ms": 8.136, "lat_max_ms": 10.4861, "reads": 853, "bytes": 14310965248, "latency_samples": 853, "s_per_token": 48.2759}
+  ]
+}
